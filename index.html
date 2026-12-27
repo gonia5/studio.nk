@@ -1,0 +1,2683 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<meta name="theme-color" content="#0b0814" />
+<title>استوديو التحريك والربط الإجباري 3D</title>
+<style>
+:root{
+  --bg:#0b0814;
+  --panel:rgba(19,14,34,.78);
+  --panel-solid:rgba(17,12,30,.95);
+  --line:rgba(167,139,250,.24);
+  --line-strong:rgba(167,139,250,.55);
+  --accent:#8b5cf6;
+  --accent-2:#c4b5fd;
+  --accent-glow:rgba(139,92,246,.35);
+  --text:#f5f2ff;
+  --muted:#b5aacf;
+  --ok:#22c55e;
+  --warn:#f59e0b;
+  --err:#ef4444;
+  --safe-b:env(safe-area-inset-bottom,0px);
+  --safe-t:env(safe-area-inset-top,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{
+  margin:0;padding:0;width:100%;height:100%;overflow:hidden;
+  background:radial-gradient(circle at 50% 25%,#1b1235 0%,#0b0814 68%);
+  color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic",Tahoma,sans-serif;
+  touch-action:none;
+  user-select:none;
+}
+#app{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;}
+#glCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;}
+
+/* Boot Splash */
+#bootSplash{
+  position:fixed;inset:0;z-index:9999;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  background:radial-gradient(circle at 50% 35%,#221545 0%,#0b0814 75%);
+  padding:24px;text-align:center;
+  transition:opacity .35s ease,visibility .35s ease;
+}
+#bootSplash.hidden{opacity:0;visibility:hidden;pointer-events:none;}
+.boot-ring{
+  width:56px;height:56px;border-radius:50%;
+  border:3px solid rgba(167,139,250,.2);
+  border-top-color:#a78bfa;border-right-color:#7c3aed;
+  animation:spin .85s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg);}}
+.boot-title{font-size:17px;font-weight:700;color:#fff;}
+.boot-msg{font-size:12px;color:var(--muted);max-width:300px;line-height:1.5;}
+.boot-bar{width:220px;max-width:80vw;height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;}
+.boot-bar>i{display:block;height:100%;width:12%;background:linear-gradient(90deg,#7c3aed,#c4b5fd);border-radius:99px;transition:width .25s ease;}
+.boot-err-box{
+  display:none;max-width:330px;width:100%;
+  background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.5);
+  border-radius:14px;padding:12px;text-align:right;font-size:12px;line-height:1.55;color:#fecaca;
+}
+.boot-err-box.show{display:block;}
+.boot-err-actions{display:flex;gap:8px;margin-top:10px;justify-content:center;}
+
+/* Glass surfaces (disabled during runtime/interaction or low FPS) */
+.glass{
+  background:var(--panel);
+  border:1px solid var(--line);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+}
+body.is-running .glass,
+body.perf-low .glass{
+  backdrop-filter:none !important;
+  -webkit-backdrop-filter:none !important;
+  background:var(--panel-solid);
+}
+
+/* Top HUD */
+#topHud{
+  position:fixed;top:calc(8px + var(--safe-t));left:8px;right:8px;z-index:20;
+  display:flex;align-items:center;justify-content:space-between;gap:6px;pointer-events:none;
+}
+.hud-chip{
+  pointer-events:auto;
+  display:inline-flex;align-items:center;gap:6px;
+  padding:6px 10px;border-radius:12px;font-size:11px;font-weight:600;color:var(--text);
+}
+.brand-dot{width:8px;height:8px;border-radius:50%;background:#a78bfa;box-shadow:0 0 8px #8b5cf6;}
+.fps-pill{font-variant-numeric:tabular-nums;color:var(--accent-2);direction:ltr;}
+.fps-pill.warn{color:var(--warn);}
+.fps-pill.bad{color:var(--err);}
+.hud-right{display:flex;align-items:center;gap:5px;pointer-events:auto;}
+
+/* Buttons & Safe Android File Input */
+.btn{
+  appearance:none;border:1px solid var(--line);background:rgba(139,92,246,.14);color:var(--text);
+  border-radius:11px;padding:7px 10px;font-size:12px;font-weight:600;line-height:1.1;
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;
+  transition:transform .1s ease,background .15s ease,border-color .15s ease;
+  font-family:inherit;white-space:nowrap;min-height:36px;
+}
+.btn:active{transform:scale(.96);}
+.btn-primary{
+  background:linear-gradient(135deg,#7c3aed,#9333ea);border-color:rgba(196,181,253,.45);
+  box-shadow:0 4px 16px var(--accent-glow);
+}
+.btn-sm{padding:5px 8px;font-size:11px;min-height:31px;border-radius:9px;}
+.btn-danger{background:rgba(239,68,68,.18);border-color:rgba(239,68,68,.45);color:#fecaca;}
+.btn-ok{background:rgba(34,197,94,.18);border-color:rgba(34,197,94,.45);color:#bbf7d0;}
+.btn.active{background:rgba(139,92,246,.42);border-color:#c4b5fd;color:#fff;}
+.btn-icon{width:34px;height:34px;min-height:34px;padding:0;border-radius:10px;}
+.file-lbl{position:relative;overflow:hidden;}
+.sr-file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;left:-999px;}
+
+/* Welcome Card */
+#welcomeCard{
+  position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:15;
+  width:min(336px,92vw);border-radius:20px;padding:20px 16px;text-align:center;
+  box-shadow:0 18px 46px rgba(0,0,0,.55);
+}
+#welcomeCard.hidden{display:none;}
+.wl-badge{
+  display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;
+  font-size:11px;background:rgba(139,92,246,.2);border:1px solid var(--line-strong);color:var(--accent-2);
+  margin-bottom:10px;
+}
+.wl-title{margin:0 0 6px;font-size:18px;font-weight:800;}
+.wl-sub{margin:0 0 16px;font-size:12px;color:var(--muted);line-height:1.55;}
+.wl-actions{display:flex;flex-direction:column;gap:9px;}
+.wl-formats{margin-top:12px;font-size:10.5px;color:#9588b8;direction:ltr;}
+
+/* Timeline Bar */
+#timelineWrap{
+  position:fixed;left:8px;right:8px;bottom:calc(62px + var(--safe-b));z-index:18;
+  border-radius:12px;padding:6px 8px;display:flex;align-items:center;gap:7px;
+}
+#timelineWrap.hidden{display:none;}
+.tl-track{
+  position:relative;flex:1;height:20px;border-radius:99px;
+  background:rgba(255,255,255,.07);border:1px solid rgba(167,139,250,.22);overflow:hidden;cursor:pointer;
+}
+.tl-fill{position:absolute;inset:0 auto 0 0;width:100%;background:linear-gradient(90deg,rgba(124,58,237,.35),rgba(196,181,253,.25));pointer-events:none;transform-origin:left center;transform:scaleX(0);}
+.tl-head{
+  position:absolute;top:1px;left:0;width:4px;height:16px;border-radius:4px;
+  background:#fff;box-shadow:0 0 8px #a78bfa;pointer-events:none;will-change:transform;
+  transform:translate3d(0px,0,0);
+}
+.tl-time{font-size:10.5px;font-variant-numeric:tabular-nums;color:var(--accent-2);direction:ltr;min-width:38px;text-align:center;}
+
+/* Bottom Dock */
+#bottomDock{
+  position:fixed;left:8px;right:8px;bottom:calc(8px + var(--safe-b));z-index:20;
+  border-radius:14px;padding:5px;display:flex;align-items:center;justify-content:space-between;gap:4px;
+}
+.dock-tab{
+  flex:1;min-width:0;padding:6px 2px;border-radius:10px;border:1px solid transparent;
+  background:transparent;color:var(--muted);font-size:10px;font-weight:700;font-family:inherit;
+  display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;
+}
+.dock-tab span.ico{font-size:14px;line-height:1;}
+.dock-tab.active{background:rgba(139,92,246,.32);border-color:var(--line-strong);color:#fff;}
+
+/* Inspector Sheet (Mobile bottom sheet / Desktop side panel) */
+#sheet{
+  position:fixed;left:8px;right:8px;bottom:calc(108px + var(--safe-b));z-index:22;
+  max-height:46vh;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;
+  box-shadow:0 12px 34px rgba(0,0,0,.55);
+  transition:transform .2s ease,opacity .2s ease;
+}
+#sheet.closed{opacity:0;pointer-events:none;transform:translate3d(0,16px,0);}
+.sheet-hdr{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:8px 11px;border-bottom:1px solid var(--line);font-size:12.5px;font-weight:700;
+}
+.sheet-body{padding:10px 11px;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:9px;-webkit-overflow-scrolling:touch;}
+.sec-lbl{font-size:11px;font-weight:700;color:var(--accent-2);margin:2px 0;}
+.row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.row.nowrap{flex-wrap:nowrap;}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;}
+.ctrl-box{background:rgba(255,255,255,.04);border:1px solid rgba(167,139,250,.15);border-radius:10px;padding:7px 8px;display:flex;flex-direction:column;gap:6px;}
+.sl-row{display:grid;grid-template-columns:52px 1fr 38px;align-items:center;gap:6px;font-size:11px;}
+.sl-row output{font-variant-numeric:tabular-nums;color:var(--accent-2);direction:ltr;text-align:left;font-size:10.5px;}
+input[type=range]{width:100%;accent-color:#8b5cf6;height:18px;margin:0;}
+select{
+  background:#18102b;color:var(--text);border:1px solid var(--line);
+  border-radius:9px;padding:6px 8px;font-size:11.5px;font-family:inherit;width:100%;
+}
+.chip-scroll{display:flex;gap:5px;overflow-x:auto;padding-bottom:3px;scrollbar-width:none;}
+.chip-scroll::-webkit-scrollbar{display:none;}
+.chip{
+  flex:0 0 auto;padding:5px 9px;border-radius:99px;font-size:10.5px;font-weight:600;
+  border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--muted);cursor:pointer;
+}
+.chip.active{background:rgba(139,92,246,.38);border-color:#c4b5fd;color:#fff;}
+.stat-line{font-size:10.5px;color:var(--muted);line-height:1.45;}
+.stat-line b{color:#fff;}
+.take-item{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  padding:6px 8px;border-radius:9px;background:rgba(255,255,255,.04);border:1px solid rgba(167,139,250,.15);
+  font-size:11px;
+}
+.take-item.active{border-color:#a78bfa;background:rgba(139,92,246,.2);}
+.rec-dot{width:8px;height:8px;border-radius:50%;background:var(--err);display:inline-block;}
+.rec-dot.blink{animation:blink .9s infinite;}
+@keyframes blink{50%{opacity:.25;}}
+
+/* Toast & Context Lost Banner */
+#toast{
+  position:fixed;top:calc(52px + var(--safe-t));left:50%;transform:translateX(-50%);z-index:50;
+  max-width:min(340px,92vw);padding:8px 12px;border-radius:12px;font-size:11.5px;font-weight:600;
+  background:rgba(20,14,38,.94);border:1px solid var(--line-strong);color:#fff;
+  box-shadow:0 8px 24px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .2s ease;text-align:center;
+}
+#toast.show{opacity:1;}
+#ctxBanner{
+  position:fixed;inset:0;z-index:9000;display:none;align-items:center;justify-content:center;
+  background:rgba(11,8,20,.9);padding:20px;text-align:center;
+}
+#ctxBanner.show{display:flex;}
+
+/* Desktop Side Panel */
+@media (min-width:768px){
+  #sheet{
+    left:auto;right:12px;top:56px;bottom:76px;width:320px;max-height:none;
+  }
+  #bottomDock{left:auto;right:12px;width:320px;}
+  #timelineWrap{left:12px;right:344px;bottom:14px;}
+  #topHud{right:12px;left:12px;}
+}
+</style>
+
+<!-- Non-module boot watcher (distinguishes code / network / WebGL + 23s timeout) -->
+<script>
+(function(){
+  var timer = null;
+  var bootDone = false;
+  function el(id){ return document.getElementById(id); }
+  function classifyError(msg, src){
+    var s = String(msg || '') + ' ' + String(src || '');
+    if (/webgl|context|shader|gpu|framebuffer|pmrem/i.test(s)) return 'WebGL';
+    if (/fetch|network|import|script|cdn|load|module|cors|timeout/i.test(s)) return 'شبكة';
+    return 'كود';
+  }
+  function showFail(kind, msg, lineInfo){
+    var sp = el('bootSplash');
+    var bx = el('bootErrBox');
+    var tx = el('bootErrText');
+    var ms = el('bootMsg');
+    if (sp) sp.classList.remove('hidden');
+    if (ms) ms.textContent = 'تعذّر إكمال التشغيل التلقائي';
+    if (tx) {
+      tx.innerHTML = '<strong>نوع الخطأ:</strong> ' + kind +
+        '<br><strong>التفاصيل:</strong> ' + String(msg || 'غير معروف').replace(/</g,'&lt;') +
+        (lineInfo ? '<br><strong>الموقع:</strong> ' + lineInfo : '');
+    }
+    if (bx) bx.classList.add('show');
+  }
+  window.__STUDIO_BOOT__ = {
+    progress: function(pct, msg){
+      var bar = el('bootBarFill');
+      var ms = el('bootMsg');
+      if (bar) bar.style.width = Math.max(4, Math.min(100, pct)) + '%';
+      if (ms && msg) ms.textContent = msg;
+    },
+    ready: function(){
+      bootDone = true;
+      if (timer) clearTimeout(timer);
+      this.progress(100, 'جاهز للتشغيل');
+      var sp = el('bootSplash');
+      if (sp) setTimeout(function(){ sp.classList.add('hidden'); }, 180);
+    },
+    fail: function(kind, msg, lineInfo){
+      if (timer) clearTimeout(timer);
+      showFail(kind || 'كود', msg, lineInfo || '');
+    }
+  };
+  window.addEventListener('error', function(e){
+    if (e.target && (e.target.tagName === 'SCRIPT' || e.target.tagName === 'LINK')) {
+      showFail('شبكة', 'فشل تحميل مورد خارجي: ' + (e.target.src || e.target.href || ''), '');
+      return;
+    }
+    var loc = (e.filename ? e.filename.split('/').pop() : 'index.html') + ':' + (e.lineno || 0) + ':' + (e.colno || 0);
+    var kind = classifyError(e.message, e.filename);
+    if (!bootDone) showFail(kind, e.message, loc);
+    else {
+      var t = el('toast');
+      if (t) {
+        t.textContent = 'خطأ ' + kind + ' (' + loc + '): ' + (e.message || '');
+        t.classList.add('show');
+        setTimeout(function(){ t.classList.remove('show'); }, 4500);
+      }
+    }
+  }, true);
+  window.addEventListener('unhandledrejection', function(e){
+    var reason = e.reason && (e.reason.message || String(e.reason)) || 'Promise rejected';
+    var kind = classifyError(reason, '');
+    if (!bootDone) showFail(kind, reason, 'Promise');
+    else {
+      var t = el('toast');
+      if (t) {
+        t.textContent = 'خطأ ' + kind + ': ' + reason.slice(0, 110);
+        t.classList.add('show');
+        setTimeout(function(){ t.classList.remove('show'); }, 4200);
+      }
+    }
+  });
+  timer = setTimeout(function(){
+    if (!bootDone) {
+      showFail('شبكة', 'انتهت مهلة تحميل المحرك (23 ثانية). تحقّق من الاتصال أو أعد المحاولة.', 'timeout:23s');
+    }
+  }, 23000);
+})();
+</script>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="bootSplash">
+  <div class="boot-ring"></div>
+  <div class="boot-title">استوديو التحريك والربط الإجباري 3D</div>
+  <div class="boot-msg" id="bootMsg">جارٍ تهيئة واجهة الاستوديو ومحرك Three.js...</div>
+  <div class="boot-bar"><i id="bootBarFill"></i></div>
+  <div class="boot-err-box" id="bootErrBox">
+    <div id="bootErrText"></div>
+    <div class="boot-err-actions">
+      <button class="btn btn-sm btn-primary" onclick="location.reload()">إعادة التحميل</button>
+      <button class="btn btn-sm" onclick="document.getElementById('bootSplash').classList.add('hidden')">تجاهل والدخول</button>
+    </div>
+  </div>
+</div>
+
+<div id="ctxBanner">
+  <div class="glass" style="padding:18px;border-radius:16px;max-width:300px;">
+    <div style="font-size:15px;font-weight:700;margin-bottom:6px;">فُقد سياق WebGL مؤقتاً</div>
+    <div style="font-size:12px;color:#b5aacf;margin-bottom:12px;">بسبب ذاكرة الهاتف أو إغلاق التبويب؛ ستتم الاستعادة تلقائياً أو يمكنك إعادة التشغيل.</div>
+    <button class="btn btn-primary btn-sm" onclick="location.reload()">إعادة التشغيل</button>
+  </div>
+</div>
+
+<div id="app">
+  <canvas id="glCanvas"></canvas>
+
+  <!-- Top HUD -->
+  <div id="topHud">
+    <div class="hud-chip glass">
+      <span class="brand-dot"></span>
+      <span>استوديو 3D</span>
+      <span class="fps-pill" id="fpsPill">-- fps</span>
+    </div>
+    <div class="hud-right">
+      <button class="btn btn-icon glass" id="btnUndo" title="تراجع">↶</button>
+      <button class="btn btn-icon glass" id="btnRedo" title="إعادة">↷</button>
+      <button class="btn btn-sm glass" id="btnRecTop"><span class="rec-dot" id="recDotTop"></span> تسجيل</button>
+    </div>
+  </div>
+
+  <!-- Welcome Empty Stage Card -->
+  <div id="welcomeCard" class="glass">
+    <div class="wl-badge">✦ مسرح فارغ جاهز للعمل</div>
+    <h1 class="wl-title">استوديو التحريك والربط 3D</h1>
+    <p class="wl-sub">استورد شخصية أو بيئة 3D ليبدأ الكشف التلقائي عن الهيكل أو الربط الإجباري، مع تصدير نظيف وجاهز لـ Godot 4.</p>
+    <div class="wl-actions">
+      <label class="btn btn-primary file-lbl">+ إضافة شخصية / مجسم
+        <input id="inpCharWelcome" class="sr-file" type="file" accept=".glb,.gltf,.vrm,.fbx,.obj,.stl" />
+      </label>
+      <label class="btn file-lbl">+ إضافة مكان / بيئة
+        <input id="inpEnvWelcome" class="sr-file" type="file" accept=".glb,.gltf,.fbx,.obj,.stl" />
+      </label>
+    </div>
+    <div class="wl-formats">.GLB · .GLTF · .VRM · .FBX · .OBJ · .STL</div>
+  </div>
+
+  <!-- Inspector Drawer / Side Panel -->
+  <section id="sheet" class="glass closed" aria-label="لوحة التحكم">
+    <div class="sheet-hdr">
+      <span id="sheetTitle">الاستيراد والربط</span>
+      <button class="btn btn-sm btn-icon" id="btnCloseSheet" aria-label="إغلاق">×</button>
+    </div>
+    <div class="sheet-body" id="sheetBody">
+
+      <!-- Tab: Rig / Import -->
+      <div class="tab-pane" data-pane="rig">
+        <div class="grid-2">
+          <label class="btn btn-primary btn-sm file-lbl">+ شخصية / مجسم
+            <input id="inpChar" class="sr-file" type="file" accept=".glb,.gltf,.vrm,.fbx,.obj,.stl" />
+          </label>
+          <label class="btn btn-sm file-lbl">+ مكان / بيئة
+            <input id="inpEnv" class="sr-file" type="file" accept=".glb,.gltf,.fbx,.obj,.stl" />
+          </label>
+        </div>
+        <div class="ctrl-box">
+          <div class="sec-lbl">حالة المجسم والهيكل</div>
+          <div class="stat-line" id="rigInfo">لا توجد شخصية محمّلة بعد. استورد ملفاً من الأعلى.</div>
+          <div class="row">
+            <button class="btn btn-sm" id="btnResetRest">↺ وضعية الراحة</button>
+            <button class="btn btn-sm" id="btnFlipFront">⇄ عكس الأمام 180°</button>
+            <button class="btn btn-sm btn-danger" id="btnClearEnv">مسح البيئة</button>
+          </div>
+        </div>
+        <div class="ctrl-box">
+          <div class="sec-lbl">الربط الإجباري (للمجسمات الثابتة أو إعادة الربط)</div>
+          <div class="grid-3">
+            <button class="btn btn-sm" id="btnAutoRig17">AUTO-RIG 17</button>
+            <button class="btn btn-sm" id="btnFlex5">FLEX 5</button>
+            <button class="btn btn-sm" id="btnParts">PARTS</button>
+          </div>
+          <div class="row">
+            <button class="btn btn-sm" id="btnEditJoints">✦ ضبط المفاصل</button>
+            <button class="btn btn-sm active" id="btnMirrorJoints">تناظر L/R</button>
+            <button class="btn btn-sm btn-ok" id="btnApplyJoints" style="display:none;">تطبيق الربط</button>
+          </div>
+          <div class="stat-line" id="rigHint">AUTO-RIG 17 يربط البشر تشريحياً مع إمكانية سحب المفاصل وتناظرها قبل التطبيق.</div>
+        </div>
+        <div class="ctrl-box">
+          <div class="sec-lbl">الخريطة المكانية 48×48 (O(1))</div>
+          <div class="stat-line" id="spatialInfo">غير مخبوزة — استورد بيئة أو انقر «خبز الخريطة».</div>
+          <div class="row">
+            <button class="btn btn-sm" id="btnBakeSpatial">خبز الخريطة</button>
+            <button class="btn btn-sm active" id="btnAvoidObs">تفادي تلقائي</button>
+            <button class="btn btn-sm" id="btnShowGrid">الشبكة</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab: Path / Walk -->
+      <div class="tab-pane" data-pane="path" style="display:none;">
+        <div class="ctrl-box">
+          <div class="sec-lbl">محرك المسار (Arc-Length LUT 256)</div>
+          <div class="grid-3">
+            <button class="btn btn-sm active" id="btnModeOrbit">تحكم حر</button>
+            <button class="btn btn-sm" id="btnModeDraw">✎ ارسم</button>
+            <button class="btn btn-sm" id="btnModeNodes">◎ دوائر</button>
+          </div>
+          <div class="row">
+            <button class="btn btn-sm btn-primary" id="btnPlayPath">▶ تشغيل</button>
+            <button class="btn btn-sm" id="btnLoopPath">تكرار</button>
+            <button class="btn btn-sm btn-danger" id="btnClearPath">مسح المسار</button>
+          </div>
+          <div class="sl-row"><span>السرعة</span><input id="slSpeed" type="range" min="0.4" max="5" step="0.1" value="1.6"><output id="outSpeed">1.6m</output></div>
+          <div class="sl-row"><span>دمج المشي</span><input id="slWalkBlend" type="range" min="0" max="1" step="0.05" value="1"><output id="outWalkBlend">100%</output></div>
+        </div>
+        <div class="ctrl-box">
+          <div class="sec-lbl">أسلوب المشي البيوميكانيكي (8 مراحل)</div>
+          <select id="selWalkStyle">
+            <option value="normal">مشي طبيعي متوازن</option>
+            <option value="heroic">بطولي واثق</option>
+            <option value="rush">مستعجل / نشيط</option>
+            <option value="stealth">خفي / منخفض</option>
+          </select>
+          <div class="sec-lbl" style="margin-top:4px;">نوع النقطة المحددة</div>
+          <div class="grid-4">
+            <button class="btn btn-sm node-type active" data-type="walk">مشي</button>
+            <button class="btn btn-sm node-type" data-type="run">جري</button>
+            <button class="btn btn-sm node-type" data-type="idle">وقوف</button>
+            <button class="btn btn-sm node-type" data-type="jump">قفز</button>
+          </div>
+          <div class="sl-row"><span>ارتفاع Y</span><input id="slNodeY" type="range" min="-2" max="4" step="0.05" value="0"><output id="outNodeY">0.00</output></div>
+          <div class="stat-line" id="pathInfo">نقاط المسار: 0 | الطول: 0.0m</div>
+        </div>
+      </div>
+
+      <!-- Tab: Pose FK/IK -->
+      <div class="tab-pane" data-pane="pose" style="display:none;">
+        <div class="ctrl-box">
+          <div class="sec-lbl">المفصل / الجزء المحدد (FK/IK مخمّد)</div>
+          <div class="chip-scroll" id="boneChips"></div>
+          <div class="stat-line" id="selBoneName">اختر عظمة أو جزءاً من الشريط أعلاه.</div>
+          <div class="sl-row"><span>محور X</span><input id="slRotX" type="range" min="-140" max="140" step="1" value="0"><output id="outRotX">0°</output></div>
+          <div class="sl-row"><span>محور Y</span><input id="slRotY" type="range" min="-120" max="120" step="1" value="0"><output id="outRotY">0°</output></div>
+          <div class="sl-row"><span>محور Z</span><input id="slRotZ" type="range" min="-120" max="120" step="1" value="0"><output id="outRotZ">0°</output></div>
+          <div class="row">
+            <button class="btn btn-sm active" id="btnClampLimits">قيود تشريحية</button>
+            <button class="btn btn-sm" id="btnZeroBone">تصفير المفصل</button>
+          </div>
+        </div>
+        <div class="ctrl-box">
+          <div class="sec-lbl">وضعيات اليدين والأصابع (عند التوفر)</div>
+          <div class="grid-4">
+            <button class="btn btn-sm hand-preset" data-hand="open">مفتوحة</button>
+            <button class="btn btn-sm hand-preset" data-hand="relax">مسترخية</button>
+            <button class="btn btn-sm hand-preset" data-hand="fist">قبضة</button>
+            <button class="btn btn-sm hand-preset" data-hand="point">إشارة</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab: Camera & Recorder -->
+      <div class="tab-pane" data-pane="cam" style="display:none;">
+        <div class="ctrl-box">
+          <div class="sec-lbl">الكاميرا السينمائية والعدسات</div>
+          <div class="grid-4">
+            <button class="btn btn-sm lens-btn" data-mm="24">24mm</button>
+            <button class="btn btn-sm lens-btn active" data-mm="35">35mm</button>
+            <button class="btn btn-sm lens-btn" data-mm="50">50mm</button>
+            <button class="btn btn-sm lens-btn" data-mm="85">85mm</button>
+          </div>
+          <select id="selCamMode">
+            <option value="free">يدوي حر (Orbit)</option>
+            <option value="follow">تتبع مخمّد</option>
+            <option value="auto">مخرج تلقائي</option>
+          </select>
+          <div class="row">
+            <button class="btn btn-sm btn-primary" id="btnBestShot">◎ أفضل لقطة</button>
+            <button class="btn btn-sm active" id="btnCamCollide">مانع اختراق</button>
+          </div>
+        </div>
+        <div class="ctrl-box">
+          <div class="sec-lbl">المسجل واللقطات (Takes)</div>
+          <div class="row">
+            <button class="btn btn-sm btn-primary" id="btnRec"><span class="rec-dot" id="recDot"></span> تسجيل</button>
+            <button class="btn btn-sm" id="btnAutoRec">تلقائي</button>
+            <button class="btn btn-sm" id="btnSmoothTake">تنعيم غوسي</button>
+          </div>
+          <div id="takesList" class="ctrl-box" style="padding:5px;gap:4px;max-height:110px;overflow-y:auto;">
+            <div class="stat-line">لا توجد لقطات مسجّلة بعد.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab: Export -->
+      <div class="tab-pane" data-pane="export" style="display:none;">
+        <div class="ctrl-box">
+          <div class="sec-lbl">تصدير جاهز لـ Godot 4</div>
+          <button class="btn btn-primary" id="btnExportGLB">تصدير مجسم + حركة (.GLB)</button>
+          <div class="stat-line">يُصدّر الهيكل والربط مع الحركة المخبوزة بمقياس 1.0m ومحور +Y الأعلى، جاهزاً للاستيراد داخل Godot 4 (مُصيّر Compatibility).</div>
+        </div>
+        <div class="ctrl-box">
+          <div class="sec-lbl">اللقطات والمشروع</div>
+          <div class="grid-2">
+            <button class="btn btn-sm" id="btnExportPNG">صورة PNG</button>
+            <button class="btn btn-sm" id="btnExportWebM">فيديو WebM</button>
+            <button class="btn btn-sm" id="btnExportJSON">حفظ مشروع JSON</button>
+            <label class="btn btn-sm file-lbl">فتح JSON
+              <input id="inpJSON" class="sr-file" type="file" accept=".json" />
+            </label>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- Timeline -->
+  <div id="timelineWrap" class="glass hidden">
+    <button class="btn btn-sm btn-icon" id="btnPlayTL" title="تشغيل/إيقاف">▶</button>
+    <div class="tl-track" id="tlTrack">
+      <div class="tl-fill" id="tlFill"></div>
+      <div class="tl-head" id="tlHead"></div>
+    </div>
+    <span class="tl-time" id="tlTime">0.0s</span>
+  </div>
+
+  <!-- Bottom Navigation Dock -->
+  <nav id="bottomDock" class="glass" aria-label="الأقسام">
+    <button class="dock-tab" data-tab="rig"><span class="ico">🦴</span>الربط</button>
+    <button class="dock-tab" data-tab="path"><span class="ico">〰</span>المسار</button>
+    <button class="dock-tab" data-tab="pose"><span class="ico">✋</span>التحريك</button>
+    <button class="dock-tab" data-tab="cam"><span class="ico">🎥</span>الكاميرا</button>
+    <button class="dock-tab" data-tab="export"><span class="ico">⤓</span>تصدير</button>
+  </nav>
+
+  <div id="toast"></div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+window.__STUDIO_BOOT__.progress(24, 'تم تحميل نواة Three.js بنجاح...');
+
+/* =========================================================================
+   1. CONSOLIDATED MATH & INTERPOLATION UTILITIES (Single source, no dupes)
+   ========================================================================= */
+const $ = (id) => document.getElementById(id);
+const DEG2RAD = Math.PI / 180;
+const RAD2DEG = 180 / Math.PI;
+const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || window.innerWidth < 768;
+
+function clampVal(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+function lerpVal(a, b, t) { return a + (b - a) * t; }
+
+function smoothDampVal(cur, tgt, velObj, smoothTime, dt, maxSpeed = 999) {
+  const st = Math.max(0.0001, smoothTime);
+  const omega = 2 / st;
+  const x = omega * dt;
+  const exp = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+  let change = cur - tgt;
+  const maxChange = maxSpeed * st;
+  change = clampVal(change, -maxChange, maxChange);
+  const target = cur - change;
+  const temp = (velObj.v + omega * change) * dt;
+  velObj.v = (velObj.v - omega * temp) * exp;
+  let out = target + (change + temp) * exp;
+  if ((tgt - cur > 0) === (out > tgt)) { out = tgt; velObj.v = 0; }
+  return out;
+}
+
+function smoothDampVec3(cur, tgt, vel, smoothTime, dt, maxSpeed = 999) {
+  const vx = { v: vel.x }, vy = { v: vel.y }, vz = { v: vel.z };
+  cur.x = smoothDampVal(cur.x, tgt.x, vx, smoothTime, dt, maxSpeed);
+  cur.y = smoothDampVal(cur.y, tgt.y, vy, smoothTime, dt, maxSpeed);
+  cur.z = smoothDampVal(cur.z, tgt.z, vz, smoothTime, dt, maxSpeed);
+  vel.set(vx.v, vy.v, vz.v);
+  return cur;
+}
+
+function centripetalCR(p0, p1, p2, p3, t, out) {
+  const alpha = 0.5;
+  const t0 = 0;
+  const d01 = Math.max(1e-4, p0.distanceTo(p1));
+  const d12 = Math.max(1e-4, p1.distanceTo(p2));
+  const d23 = Math.max(1e-4, p2.distanceTo(p3));
+  const t1 = t0 + Math.pow(d01, alpha);
+  const t2 = t1 + Math.pow(d12, alpha);
+  const t3 = t2 + Math.pow(d23, alpha);
+  const u = lerpVal(t1, t2, clampVal(t, 0, 1));
+  const a1x = ((t1 - u) * p0.x + (u - t0) * p1.x) / (t1 - t0);
+  const a1y = ((t1 - u) * p0.y + (u - t0) * p1.y) / (t1 - t0);
+  const a1z = ((t1 - u) * p0.z + (u - t0) * p1.z) / (t1 - t0);
+  const a2x = ((t2 - u) * p1.x + (u - t1) * p2.x) / (t2 - t1);
+  const a2y = ((t2 - u) * p1.y + (u - t1) * p2.y) / (t2 - t1);
+  const a2z = ((t2 - u) * p1.z + (u - t1) * p2.z) / (t2 - t1);
+  const a3x = ((t3 - u) * p2.x + (u - t2) * p3.x) / (t3 - t2);
+  const a3y = ((t3 - u) * p2.y + (u - t2) * p3.y) / (t3 - t2);
+  const a3z = ((t3 - u) * p2.z + (u - t2) * p3.z) / (t3 - t2);
+  const b1x = ((t2 - u) * a1x + (u - t0) * a2x) / (t2 - t0);
+  const b1y = ((t2 - u) * a1y + (u - t0) * a2y) / (t2 - t0);
+  const b1z = ((t2 - u) * a1z + (u - t0) * a2z) / (t2 - t0);
+  const b2x = ((t3 - u) * a2x + (u - t1) * a3x) / (t3 - t1);
+  const b2y = ((t3 - u) * a2y + (u - t1) * a3y) / (t3 - t1);
+  const b2z = ((t3 - u) * a2z + (u - t1) * a3z) / (t3 - t1);
+  out.set(
+    ((t2 - u) * b1x + (u - t1) * b2x) / (t2 - t1),
+    ((t2 - u) * b1y + (u - t1) * b2y) / (t2 - t1),
+    ((t2 - u) * b1z + (u - t1) * b2z) / (t2 - t1)
+  );
+  return out;
+}
+
+function interpVec3Arr(arr, uNorm, out) {
+  const n = arr.length;
+  if (n === 0) return out.set(0, 0, 0);
+  if (n === 1) return out.copy(arr[0]);
+  if (n === 2) return out.lerpVectors(arr[0], arr[1], clampVal(uNorm, 0, 1));
+  const f = clampVal(uNorm, 0, 1) * (n - 1);
+  const i = Math.min(n - 2, Math.floor(f));
+  const t = f - i;
+  const p0 = arr[Math.max(0, i - 1)];
+  const p1 = arr[i];
+  const p2 = arr[i + 1];
+  const p3 = arr[Math.min(n - 1, i + 2)];
+  return centripetalCR(p0, p1, p2, p3, t, out);
+}
+
+function buildArcLUT(points, samples = 256) {
+  const n = samples;
+  const pts = new Array(n + 1);
+  const cumLen = new Float32Array(n + 1);
+  let total = 0;
+  for (let i = 0; i <= n; i++) {
+    const p = new THREE.Vector3();
+    interpVec3Arr(points, i / n, p);
+    pts[i] = p;
+    if (i > 0) total += pts[i].distanceTo(pts[i - 1]);
+    cumLen[i] = total;
+  }
+  return { pts, cumLen, total, samples: n };
+}
+
+function sampleArcLUT(lut, dist, outPos, outTan) {
+  if (!lut || lut.samples < 1 || lut.total <= 1e-4) {
+    if (lut && lut.pts[0]) outPos.copy(lut.pts[0]);
+    if (outTan) outTan.set(0, 0, 1);
+    return 0;
+  }
+  const d = clampVal(dist, 0, lut.total);
+  let lo = 0, hi = lut.samples;
+  while (lo < hi - 1) {
+    const mid = (lo + hi) >> 1;
+    if (lut.cumLen[mid] <= d) lo = mid; else hi = mid;
+  }
+  const seg = Math.max(1e-6, lut.cumLen[hi] - lut.cumLen[lo]);
+  const t = (d - lut.cumLen[lo]) / seg;
+  outPos.lerpVectors(lut.pts[lo], lut.pts[hi], t);
+  if (outTan) {
+    outTan.subVectors(lut.pts[hi], lut.pts[lo]);
+    if (outTan.lengthSq() > 1e-8) outTan.normalize(); else outTan.set(0, 0, 1);
+  }
+  return d / lut.total;
+}
+
+function gaussianSmooth1D(vals, radius = 2) {
+  const n = vals.length;
+  if (n < 3 || radius < 1) return vals.slice();
+  const sigma = radius * 0.65;
+  const kernel = [];
+  let sumK = 0;
+  for (let k = -radius; k <= radius; k++) {
+    const w = Math.exp(-(k * k) / (2 * sigma * sigma));
+    kernel.push(w); sumK += w;
+  }
+  const out = new Array(n);
+  for (let i = 0; i < n; i++) {
+    let acc = 0;
+    for (let k = -radius; k <= radius; k++) {
+      const idx = clampVal(i + k, 0, n - 1);
+      acc += vals[idx] * kernel[k + radius];
+    }
+    out[i] = acc / sumK;
+  }
+  return out;
+}
+
+function distPointToSegSq(px, py, pz, ax, ay, az, bx, by, bz) {
+  const abx = bx - ax, aby = by - ay, abz = bz - az;
+  const apx = px - ax, apy = py - ay, apz = pz - az;
+  const abLenSq = abx * abx + aby * aby + abz * abz;
+  const t = abLenSq > 1e-8 ? clampVal((apx * abx + apy * aby + apz * abz) / abLenSq, 0, 1) : 0;
+  const dx = ax + abx * t - px, dy = ay + aby * t - py, dz = az + abz * t - pz;
+  return dx * dx + dy * dy + dz * dz;
+}
+
+/* =========================================================================
+   2. ZERO-GC SCRATCH POOL & CENTRAL STATE
+   ========================================================================= */
+const _v0 = new THREE.Vector3(), _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3();
+const _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3(), _v5 = new THREE.Vector3();
+const _q0 = new THREE.Quaternion(), _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
+const _e0 = new THREE.Euler(0, 0, 0, 'YXZ');
+const _m0 = new THREE.Matrix4();
+const _box0 = new THREE.Box3();
+const _ray0 = new THREE.Raycaster();
+const _ndc0 = new THREE.Vector2();
+const _planeGround = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const _planeDrag = new THREE.Plane();
+const _velCamPos = new THREE.Vector3();
+const _velCamTgt = new THREE.Vector3();
+
+const state = {
+  activeTab: 'rig',
+  sheetOpen: false,
+  isMobile: IS_MOBILE,
+  perfLow: false,
+  fps: 60,
+  dprScale: 1,
+  frontFlipped: false,
+  hasChar: false,
+  rigKind: 'none',          // 'humanoid' | 'auto17' | 'flex5' | 'parts' | 'generic'
+  rigInfoText: '',
+  bones: {},                // canonical slot -> Object3D/Bone
+  fingerBones: { L: [], R: [] },
+  selectableJoints: [],     // [{ key, label, obj }]
+  allRigNodes: [],
+  immutableRest: new Map(), // obj.uuid -> { p, q, s }
+  relaxOffsets: new Map(),  // obj.uuid -> Quaternion
+  manualPose: {},           // key -> { x, y, z } degrees
+  smoothPose: {},           // key -> { x, y, z, vx, vy, vz }
+  selectedJointKey: null,
+  clampLimits: true,
+  originalStaticMeshes: [], // backup for re-rigging without accumulation
+  charName: 'character',
+  // Joint editor
+  editingJoints: false,
+  mirrorJoints: true,
+  jointPosMap: null,
+  jointDragObj: null,
+  // Path engine
+  pathMode: 'orbit',        // 'orbit' | 'draw' | 'nodes'
+  pathNodes: [],            // [{ pos: Vector3, type: 'walk'|'run'|'idle'|'jump' }]
+  selectedNodeIdx: -1,
+  pathLUT: null,
+  pathDist: 0,
+  pathPlaying: false,
+  pathLoop: true,
+  walkSpeed: 1.6,
+  walkBlend: 1.0,
+  walkStyle: 'normal',
+  walkPhase: 0,
+  avoidObstacles: true,
+  isDrawing: false,
+  draggingNodeIdx: -1,
+  // Spatial map 48x48 O(1)
+  spatial: null,
+  // Undo / Redo (25 steps)
+  undoStack: [],
+  redoStack: [],
+  // Recorder & Takes
+  recording: false,
+  autoRecord: false,
+  takes: [],
+  activeTakeIdx: -1,
+  tlTime: 0,
+  tlPlaying: false,
+  recAccum: 0,
+  // Camera
+  lensMM: 35,
+  camMode: 'free',
+  camCollide: true,
+  autoDirTimer: 0,
+  autoDirAngle: 0.45,
+  // WebM
+  mediaRec: null,
+  mediaChunks: []
+};
+
+/* =========================================================================
+   3. WEBGL RENDERER, SCENE, SAFE PMREM, CONTEXT RECOVERY
+   ========================================================================= */
+const canvas = $('glCanvas');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0814);
+scene.fog = new THREE.FogExp2(0x0b0814, 0.022);
+
+const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 220);
+camera.position.set(0, 1.85, 4.6);
+
+// Safe mobile WebGL options: NO high-performance powerPreference, NO preserveDrawingBuffer
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: !IS_MOBILE,
+  alpha: false,
+  stencil: false
+});
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+renderer.shadowMap.enabled = !IS_MOBILE;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+function applySafeSize() {
+  const w = Math.max(2, window.innerWidth || canvas.clientWidth || 360);
+  const h = Math.max(2, window.innerHeight || canvas.clientHeight || 640);
+  const maxDpr = IS_MOBILE ? 1.5 : 2.0;
+  const dpr = clampVal((window.devicePixelRatio || 1) * state.dprScale, 0.75, maxDpr);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+
+let pmremTarget = null;
+function initSafeEnvMap() {
+  try {
+    if (pmremTarget) { pmremTarget.dispose(); pmremTarget = null; }
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(0x161028);
+    const l1 = new THREE.Mesh(
+      new THREE.SphereGeometry(4, 12, 8),
+      new THREE.MeshBasicMaterial({ color: 0xa78bfa })
+    );
+    l1.position.set(12, 16, 10);
+    envScene.add(l1);
+    const l2 = new THREE.Mesh(
+      new THREE.SphereGeometry(3, 12, 8),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+    );
+    l2.position.set(-14, 6, -12);
+    envScene.add(l2);
+    pmremTarget = pmrem.fromScene(envScene, 0.04);
+    scene.environment = pmremTarget.texture;
+    l1.geometry.dispose(); l1.material.dispose();
+    l2.geometry.dispose(); l2.material.dispose();
+    pmrem.dispose();
+  } catch (err) {
+    console.warn('PMREM skipped safely:', err);
+    scene.environment = null;
+  }
+}
+
+applySafeSize();
+initSafeEnvMap();
+
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.target.set(0, 0.95, 0);
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.minDistance = 0.7;
+controls.maxDistance = 42;
+controls.update();
+
+// Lighting
+const hemiLight = new THREE.HemisphereLight(0xdcd4ff, 0x1d1435, 1.05);
+scene.add(hemiLight);
+const keyLight = new THREE.DirectionalLight(0xffffff, 1.65);
+keyLight.position.set(4.5, 8.5, 5.5);
+if (!IS_MOBILE) {
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(1024, 1024);
+  keyLight.shadow.camera.near = 1;
+  keyLight.shadow.camera.far = 28;
+  keyLight.shadow.camera.left = -8;
+  keyLight.shadow.camera.right = 8;
+  keyLight.shadow.camera.top = 8;
+  keyLight.shadow.camera.bottom = -8;
+}
+scene.add(keyLight);
+const rimLight = new THREE.DirectionalLight(0x8b5cf6, 0.85);
+rimLight.position.set(-5, 4, -5);
+scene.add(rimLight);
+
+// Elegant studio floor grid (no mannequin/demo character!)
+const gridMain = new THREE.GridHelper(32, 32, 0x7c3aed, 0x2a1f4a);
+gridMain.position.y = 0.001;
+scene.add(gridMain);
+const floorDisc = new THREE.Mesh(
+  new THREE.CircleGeometry(18, 48),
+  new THREE.MeshStandardMaterial({ color: 0x0f0b1c, roughness: 0.92, metalness: 0.08 })
+);
+floorDisc.rotation.x = -Math.PI / 2;
+floorDisc.receiveShadow = true;
+scene.add(floorDisc);
+
+// Zero-accumulation 3-tier hierarchy: userRoot -> modelRoot -> rigRoot
+const userRoot = new THREE.Group(); userRoot.name = 'userRoot';
+const modelRoot = new THREE.Group(); modelRoot.name = 'modelRoot';
+const rigRoot = new THREE.Group(); rigRoot.name = 'rigRoot';
+userRoot.add(modelRoot);
+modelRoot.add(rigRoot);
+scene.add(userRoot);
+
+const envRoot = new THREE.Group(); envRoot.name = 'envRoot';
+scene.add(envRoot);
+
+// Editor gizmos group (excluded from GLB export)
+const gizmoGroup = new THREE.Group(); gizmoGroup.name = 'editorGizmos';
+scene.add(gizmoGroup);
+
+// Joint editor spheres pool
+const jointEditorGroup = new THREE.Group();
+gizmoGroup.add(jointEditorGroup);
+const jointSphereMeshes = new Map();
+const _jointGeo = new THREE.SphereGeometry(0.055, 14, 12);
+
+// Path visuals + pooled waypoint dots (Zero-GC!)
+const MAX_WAYPOINT_POOL = 48;
+const pathLineGeo = new THREE.BufferGeometry();
+const pathLinePos = new Float32Array(260 * 3);
+pathLineGeo.setAttribute('position', new THREE.BufferAttribute(pathLinePos, 3));
+pathLineGeo.setDrawRange(0, 0);
+const pathLine = new THREE.Line(
+  pathLineGeo,
+  new THREE.LineBasicMaterial({ color: 0xc4b5fd, linewidth: 2 })
+);
+gizmoGroup.add(pathLine);
+
+const waypointPool = [];
+const _wpGeo = new THREE.SphereGeometry(0.095, 12, 10);
+const WP_COLORS = { walk: 0x8b5cf6, run: 0xec4899, idle: 0xf59e0b, jump: 0x22c55e };
+for (let i = 0; i < MAX_WAYPOINT_POOL; i++) {
+  const m = new THREE.Mesh(_wpGeo, new THREE.MeshBasicMaterial({ color: WP_COLORS.walk }));
+  m.visible = false;
+  m.userData.wpIndex = i;
+  gizmoGroup.add(m);
+  waypointPool.push(m);
+}
+
+// Active bone indicator
+const boneSelRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.075, 0.1, 20),
+  new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide, depthTest: false })
+);
+boneSelRing.renderOrder = 999;
+boneSelRing.visible = false;
+gizmoGroup.add(boneSelRing);
+
+// Context loss & restoration
+let rafId = 0;
+let contextLost = false;
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  contextLost = true;
+  if (rafId) cancelAnimationFrame(rafId);
+  $('ctxBanner').classList.add('show');
+}, false);
+canvas.addEventListener('webglcontextrestored', () => {
+  contextLost = false;
+  initSafeEnvMap();
+  applySafeSize();
+  $('ctxBanner').classList.remove('show');
+  lastFrameT = performance.now();
+  rafId = requestAnimationFrame(loop);
+}, false);
+window.addEventListener('resize', applySafeSize);
+
+/* =========================================================================
+   4. UI HELPERS & TOAST
+   ========================================================================= */
+let toastTimer = 0;
+function showToast(msg, dur = 2800) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), dur);
+}
+
+function setRunningGlass(flag) {
+  document.body.classList.toggle('is-running', !!flag);
+}
+
+const TAB_TITLES = {
+  rig: 'الاستيراد والربط الإجباري',
+  path: 'محرك المسار والمشي',
+  pose: 'التحريك اليدوي FK / IK',
+  cam: 'الكاميرا والمسجل',
+  export: 'التصدير (Godot 4 & وسائط)'
+};
+
+function openTab(tab) {
+  if (state.sheetOpen && state.activeTab === tab) {
+    state.sheetOpen = false;
+    $('sheet').classList.add('closed');
+    document.querySelectorAll('.dock-tab').forEach(b => b.classList.remove('active'));
+    return;
+  }
+  state.activeTab = tab;
+  state.sheetOpen = true;
+  $('sheetTitle').textContent = TAB_TITLES[tab] || '';
+  document.querySelectorAll('.tab-pane').forEach(p => {
+    p.style.display = p.dataset.pane === tab ? 'flex' : 'none';
+    p.style.flexDirection = 'column';
+    p.style.gap = '9px';
+  });
+  document.querySelectorAll('.dock-tab').forEach(b => {
+    b.classList.toggle('active', b.dataset.tab === tab);
+  });
+  $('sheet').classList.remove('closed');
+}
+
+/* =========================================================================
+   5. DYNAMIC LOADERS (Initial load stays light: OrbitControls + GLTFLoader)
+   ========================================================================= */
+const gltfLoader = new GLTFLoader();
+let dracoReady = false, meshoptReady = false;
+
+async function ensureGLTFDecoders(buf, ext) {
+  let needDraco = false, needMeshopt = false;
+  try {
+    const sample = ext === 'gltf'
+      ? new TextDecoder().decode(buf)
+      : new TextDecoder().decode(buf.slice(0, Math.min(buf.byteLength, 200000)));
+    if (sample.includes('KHR_draco_mesh_compression')) needDraco = true;
+    if (sample.includes('EXT_meshopt_compression')) needMeshopt = true;
+  } catch (_) {}
+  if (needDraco && !dracoReady) {
+    const { DRACOLoader } = await import('three/addons/loaders/DRACOLoader.js');
+    const dl = new DRACOLoader();
+    dl.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
+    gltfLoader.setDRACOLoader(dl);
+    dracoReady = true;
+  }
+  if (needMeshopt && !meshoptReady) {
+    const { MeshoptDecoder } = await import('three/addons/libs/meshopt_decoder.module.js');
+    if (MeshoptDecoder && MeshoptDecoder.ready) await MeshoptDecoder.ready;
+    gltfLoader.setMeshoptDecoder(MeshoptDecoder);
+    meshoptReady = true;
+  }
+}
+
+async function parseAssetFile(file) {
+  const name = file.name || 'model.glb';
+  const ext = name.split('.').pop().toLowerCase();
+  const buf = await file.arrayBuffer();
+
+  if (ext === 'glb' || ext === 'gltf' || ext === 'vrm') {
+    await ensureGLTFDecoders(buf, ext);
+    return new Promise((resolve, reject) => {
+      gltfLoader.parse(
+        ext === 'gltf' ? new TextDecoder().decode(buf) : buf,
+        '',
+        (gltf) => resolve({ object: gltf.scene || gltf.scenes[0], gltf, ext, name }),
+        async (err) => {
+          const msg = String(err && err.message || err);
+          if ((/draco/i.test(msg) && !dracoReady) || (/meshopt/i.test(msg) && !meshoptReady)) {
+            try {
+              const { DRACOLoader } = await import('three/addons/loaders/DRACOLoader.js');
+              if (!dracoReady) {
+                const dl = new DRACOLoader();
+                dl.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
+                gltfLoader.setDRACOLoader(dl);
+                dracoReady = true;
+              }
+              gltfLoader.parse(buf, '', (g) => resolve({ object: g.scene || g.scenes[0], gltf: g, ext, name }), reject);
+            } catch (e2) { reject(e2); }
+          } else reject(err);
+        }
+      );
+    });
+  }
+  if (ext === 'fbx') {
+    const { FBXLoader } = await import('three/addons/loaders/FBXLoader.js');
+    const obj = new FBXLoader().parse(buf, '');
+    return { object: obj, gltf: null, ext, name };
+  }
+  if (ext === 'obj') {
+    const { OBJLoader } = await import('three/addons/loaders/OBJLoader.js');
+    const obj = new OBJLoader().parse(new TextDecoder().decode(buf));
+    return { object: obj, gltf: null, ext, name };
+  }
+  if (ext === 'stl') {
+    const { STLLoader } = await import('three/addons/loaders/STLLoader.js');
+    const geo = new STLLoader().parse(buf);
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xb7a7d6, roughness: 0.55, metalness: 0.14 }));
+    const g = new THREE.Group(); g.add(mesh);
+    return { object: g, gltf: null, ext, name };
+  }
+  throw new Error('صيغة غير مدعومة: ' + ext);
+}
+
+/* =========================================================================
+   6. UNIVERSAL RIG DETECTION, REST CAPTURE & NORMALIZATION (Zero drift)
+   ========================================================================= */
+const HAIR_SKIRT_RE = /(hair|bang|pony|braid|skirt|dress|cape|cloak|ribbon|cloth|tie|tail|breast|boob|bust|spring|jiggle|secondary|sec_|ahoge|frill|sleeve|scarf|ear_|wing)/i;
+
+const BONE_SYNONYMS = {
+  Hips: [/^(mixamorig:?|def-|org-|cc_base_|j_bip_c_)?(hips|pelvis|root_?bone|hip)$/i, /センター|下半身|腰/],
+  Spine: [/^(mixamorig:?|def-|org-|cc_base_|j_bip_c_)?(spine|spine_?0?1|waist|abdomen|torso)$/i, /上半身$/],
+  Chest: [/^(mixamorig:?|def-|org-|cc_base_|j_bip_c_)?(spine_?0?2|spine_?0?3|chest|upper_?chest|upperbody2)$/i, /上半身2/],
+  Neck: [/^(mixamorig:?|def-|org-|cc_base_|j_bip_c_)?(neck|neck_?0?1)$/i, /首/],
+  Head: [/^(mixamorig:?|def-|org-|cc_base_|j_bip_c_)?(head)$/i, /頭/],
+  LeftUpperArm: [/left.*(upper.?arm|arm$)|upperarm_l|^l_?upperarm|j_bip_l_upperarm|^def-upper_arm\.l|^arm_l/i, /左腕$/],
+  LeftLowerArm: [/left.*(fore.?arm|lower.?arm)|lowerarm_l|^l_?forearm|j_bip_l_lowerarm|^def-forearm\.l/i, /左ひじ/],
+  LeftHand: [/left.*hand|^hand_l|^l_?hand|j_bip_l_hand|^def-hand\.l/i, /左手首|左手$/],
+  RightUpperArm: [/right.*(upper.?arm|arm$)|upperarm_r|^r_?upperarm|j_bip_r_upperarm|^def-upper_arm\.r|^arm_r/i, /右腕$/],
+  RightLowerArm: [/right.*(fore.?arm|lower.?arm)|lowerarm_r|^r_?forearm|j_bip_r_lowerarm|^def-forearm\.r/i, /右ひじ/],
+  RightHand: [/right.*hand|^hand_r|^r_?hand|j_bip_r_hand|^def-hand\.r/i, /右手首|右手$/],
+  LeftUpperLeg: [/left.*(up.?leg|thigh|upper.?leg)|thigh_l|^l_?thigh|j_bip_l_upperleg|^def-thigh\.l/i, /左足$/],
+  LeftLowerLeg: [/left.*(leg$|shin|calf|lower.?leg)|calf_l|^l_?calf|j_bip_l_lowerleg|^def-shin\.l/i, /左ひざ/],
+  LeftFoot: [/left.*(foot|ankle)|foot_l|^l_?foot|j_bip_l_foot|^def-foot\.l/i, /左足首/],
+  RightUpperLeg: [/right.*(up.?leg|thigh|upper.?leg)|thigh_r|^r_?thigh|j_bip_r_upperleg|^def-thigh\.r/i, /右足$/],
+  RightLowerLeg: [/right.*(leg$|shin|calf|lower.?leg)|calf_r|^r_?calf|j_bip_r_lowerleg|^def-shin\.r/i, /右ひざ/],
+  RightFoot: [/right.*(foot|ankle)|foot_r|^r_?foot|j_bip_r_foot|^def-foot\.r/i, /右足首/]
+};
+
+const JOINT_LABELS_AR = {
+  Hips: 'الحوض', Spine: 'العمود', Chest: 'الصدر', Neck: 'العنق', Head: 'الرأس',
+  LeftUpperArm: 'عضد أيسر', LeftLowerArm: 'ساعد أيسر', LeftHand: 'يد يسرى',
+  RightUpperArm: 'عضد أيمن', RightLowerArm: 'ساعد أيمن', RightHand: 'يد يمنى',
+  LeftUpperLeg: 'فخذ أيسر', LeftLowerLeg: 'ساق يسرى', LeftFoot: 'قدم يسرى',
+  RightUpperLeg: 'فخذ أيمن', RightLowerLeg: 'ساق يمنى', RightFoot: 'قدم يمنى',
+  FlexBase: 'قاعدة', FlexSeg1: 'مقطع 1', FlexSeg2: 'مقطع 2', FlexSeg3: 'مقطع 3', FlexTip: 'طرف'
+};
+
+function clearGroupDeep(group) {
+  while (group.children.length) {
+    const ch = group.children.pop();
+    ch.traverse(o => {
+      if (o.isMesh && o.geometry && !o.userData._keepGeo) o.geometry.dispose();
+    });
+  }
+}
+
+function captureImmutableRest(root) {
+  state.immutableRest.clear();
+  root.traverse(o => {
+    state.immutableRest.set(o.uuid, {
+      p: o.position.clone(),
+      q: o.quaternion.clone(),
+      s: o.scale.clone()
+    });
+  });
+}
+
+function restoreImmutableRest() {
+  state.immutableRest.forEach((rst, uuid) => {
+    const obj = state.allRigNodes.find(n => n.uuid === uuid);
+    if (!obj) return;
+    obj.position.copy(rst.p);
+    obj.quaternion.copy(rst.q);
+    obj.scale.copy(rst.s);
+    const rel = state.relaxOffsets.get(uuid);
+    if (rel) obj.quaternion.multiply(rel);
+  });
+}
+
+function detectBones(root, gltf) {
+  const allBones = [];
+  root.traverse(o => { if (o.isBone) allBones.push(o); });
+  if (allBones.length < 4) return { map: {}, count: allBones.length, fingers: { L: [], R: [] } };
+
+  const mapped = {};
+  const fingers = { L: [], R: [] };
+
+  // Check VRM 0.x / 1.0 extension mapping first if present
+  const vrmExt = gltf?.userData?.gltfExtensions?.VRM || gltf?.parser?.json?.extensions?.VRM;
+  const vrm1 = gltf?.parser?.json?.extensions?.VRMC_vrm;
+  if (vrmExt && vrmExt.humanoid && Array.isArray(vrmExt.humanoid.humanBones)) {
+    const nodeMap = {
+      hips:'Hips', spine:'Spine', chest:'Chest', neck:'Neck', head:'Head',
+      leftUpperArm:'LeftUpperArm', leftLowerArm:'LeftLowerArm', leftHand:'LeftHand',
+      rightUpperArm:'RightUpperArm', rightLowerArm:'RightLowerArm', rightHand:'RightHand',
+      leftUpperLeg:'LeftUpperLeg', leftLowerLeg:'LeftLowerLeg', leftFoot:'LeftFoot',
+      rightUpperLeg:'RightUpperLeg', rightLowerLeg:'RightLowerLeg', rightFoot:'RightFoot'
+    };
+    const jsonNodes = gltf.parser?.json?.nodes || [];
+    for (const hb of vrmExt.humanoid.humanBones) {
+      const slot = nodeMap[hb.bone];
+      const nName = jsonNodes[hb.node]?.name;
+      if (slot && nName) {
+        const found = allBones.find(b => b.name === nName);
+        if (found) mapped[slot] = found;
+      }
+    }
+  } else if (vrm1 && vrm1.humanoid && vrm1.humanoid.humanBones) {
+    const jsonNodes = gltf.parser?.json?.nodes || [];
+    for (const [k, info] of Object.entries(vrm1.humanoid.humanBones)) {
+      const cap = k.charAt(0).toUpperCase() + k.slice(1);
+      if (JOINT_LABELS_AR[cap]) {
+        const nName = jsonNodes[info.node]?.name;
+        const found = nName && allBones.find(b => b.name === nName);
+        if (found) mapped[cap] = found;
+      }
+    }
+  }
+
+  // Name pattern scan across Mixamo, VRoid, MMD, Unreal, Rigify, Unity
+  for (const b of allBones) {
+    const nm = (b.name || '').trim();
+    if (/thumb|index|middle|ring|pinky|little|指/i.test(nm) && !HAIR_SKIRT_RE.test(nm)) {
+      if (/left|^l_|_l$|左/i.test(nm)) fingers.L.push(b);
+      else if (/right|^r_|_r$|右/i.test(nm)) fingers.R.push(b);
+      continue;
+    }
+    if (HAIR_SKIRT_RE.test(nm)) continue;
+    for (const [slot, regs] of Object.entries(BONE_SYNONYMS)) {
+      if (mapped[slot]) continue;
+      if (regs.some(r => r.test(nm))) {
+        mapped[slot] = b;
+        break;
+      }
+    }
+  }
+
+  // Geometric / spatial fallback if key limbs missed
+  if (!mapped.Hips || (!mapped.LeftUpperLeg && !mapped.RightUpperLeg)) {
+    root.updateMatrixWorld(true);
+    const valid = allBones.filter(b => !HAIR_SKIRT_RE.test(b.name || ''));
+    const wp = valid.map(b => ({ b, p: b.getWorldPosition(new THREE.Vector3()) }));
+    if (wp.length >= 6) {
+      let minY = Infinity, maxY = -Infinity;
+      for (const item of wp) { minY = Math.min(minY, item.p.y); maxY = Math.max(maxY, item.p.y); }
+      const h = Math.max(0.1, maxY - minY);
+      if (!mapped.Hips) {
+        const mid = wp.filter(i => i.p.y > minY + h * 0.36 && i.p.y < minY + h * 0.62 && Math.abs(i.p.x) < h * 0.14);
+        if (mid.length) mapped.Hips = mid.sort((a, b) => Math.abs(a.p.x) - Math.abs(b.p.x))[0].b;
+      }
+      if (!mapped.Head) {
+        const top = wp.filter(i => i.p.y > minY + h * 0.78 && Math.abs(i.p.x) < h * 0.12);
+        if (top.length) mapped.Head = top.sort((a, b) => b.p.y - a.p.y)[0].b;
+      }
+      if (!mapped.LeftUpperArm) {
+        const la = wp.filter(i => i.p.y > minY + h * 0.65 && i.p.x > h * 0.08 && i.p.x < h * 0.25);
+        if (la.length) mapped.LeftUpperArm = la[0].b;
+      }
+      if (!mapped.RightUpperArm) {
+        const ra = wp.filter(i => i.p.y > minY + h * 0.65 && i.p.x < -h * 0.08 && i.p.x > -h * 0.25);
+        if (ra.length) mapped.RightUpperArm = ra[0].b;
+      }
+      if (!mapped.LeftUpperLeg) {
+        const ll = wp.filter(i => i.p.y > minY + h * 0.3 && i.p.y < minY + h * 0.52 && i.p.x > h * 0.03);
+        if (ll.length) mapped.LeftUpperLeg = ll[0].b;
+      }
+      if (!mapped.RightUpperLeg) {
+        const rl = wp.filter(i => i.p.y > minY + h * 0.3 && i.p.y < minY + h * 0.52 && i.p.x < -h * 0.03);
+        if (rl.length) mapped.RightUpperLeg = rl[0].b;
+      }
+    }
+  }
+  return { map: mapped, count: allBones.length, fingers };
+}
+
+function normalizeModelRoot(targetHeight = 1.75) {
+  userRoot.position.set(0, 0, 0);
+  userRoot.rotation.set(0, 0, 0);
+  modelRoot.position.set(0, 0, 0);
+  modelRoot.rotation.set(0, 0, 0);
+  modelRoot.scale.set(1, 1, 1);
+  rigRoot.position.set(0, 0, 0);
+  rigRoot.rotation.set(0, 0, 0);
+  rigRoot.scale.set(1, 1, 1);
+
+  modelRoot.updateMatrixWorld(true);
+  _box0.setFromObject(rigRoot);
+  if (_box0.isEmpty()) return;
+  const size = _box0.getSize(_v0);
+  const center = _box0.getCenter(_v1);
+  const h = Math.max(0.05, size.y);
+  const s = targetHeight / h;
+  modelRoot.scale.setScalar(s);
+  modelRoot.position.set(-center.x * s, -_box0.min.y * s, -center.z * s);
+  modelRoot.updateMatrixWorld(true);
+
+  // Detect forward orientation (0° vs 180°) from Left/Right bone X
+  if (state.bones.LeftUpperArm && state.bones.RightUpperArm) {
+    const lx = state.bones.LeftUpperArm.getWorldPosition(_v2).x;
+    const rx = state.bones.RightUpperArm.getWorldPosition(_v3).x;
+    if (lx < rx) {
+      modelRoot.rotation.y += Math.PI;
+      modelRoot.position.x = center.x * s;
+      modelRoot.position.z = center.z * s;
+      state.frontFlipped = true;
+    } else {
+      state.frontFlipped = false;
+    }
+  }
+  modelRoot.updateMatrixWorld(true);
+  // Clamp lowest vertex to exact y = 0
+  _box0.setFromObject(rigRoot);
+  if (isFinite(_box0.min.y)) modelRoot.position.y -= _box0.min.y;
+}
+
+function relaxArmsFromTPose() {
+  state.relaxOffsets.clear();
+  const pairs = [
+    ['LeftUpperArm', 'LeftLowerArm', +1],
+    ['RightUpperArm', 'RightLowerArm', -1]
+  ];
+  modelRoot.updateMatrixWorld(true);
+  for (const [upperKey, lowerKey, side] of pairs) {
+    const upper = state.bones[upperKey];
+    const lower = state.bones[lowerKey];
+    if (!upper || !lower) continue;
+    const pU = upper.getWorldPosition(_v0);
+    const pL = lower.getWorldPosition(_v1);
+    const dir = _v2.subVectors(pL, pU);
+    if (dir.lengthSq() < 1e-6) continue;
+    dir.normalize();
+    // If arm is nearly horizontal (T-Pose) or shallow A-Pose, compute gentle relaxation offset
+    if (dir.y > -0.62) {
+      const relaxAngle = side * (dir.y > -0.25 ? 0.62 : 0.28);
+      state.relaxOffsets.set(upper.uuid, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -relaxAngle));
+    }
+  }
+}
+
+function refreshRigUI() {
+  const chips = $('boneChips');
+  chips.innerHTML = '';
+  state.selectableJoints = [];
+  for (const [k, obj] of Object.entries(state.bones)) {
+    const label = JOINT_LABELS_AR[k] || obj.name || k;
+    state.selectableJoints.push({ key: k, label, obj });
+    const c = document.createElement('button');
+    c.className = 'chip' + (state.selectedJointKey === k ? ' active' : '');
+    c.textContent = label;
+    c.onclick = () => selectJoint(k);
+    chips.appendChild(c);
+  }
+  if (!state.selectedJointKey && state.selectableJoints.length) {
+    state.selectedJointKey = state.selectableJoints[0].key;
+  }
+  $('rigInfo').innerHTML = state.rigInfoText;
+  if (state.selectableJoints.length) selectJoint(state.selectedJointKey || state.selectableJoints[0].key);
+}
+
+function selectJoint(key) {
+  state.selectedJointKey = key;
+  document.querySelectorAll('#boneChips .chip').forEach((el, idx) => {
+    el.classList.toggle('active', state.selectableJoints[idx]?.key === key);
+  });
+  const entry = state.selectableJoints.find(j => j.key === key);
+  $('selBoneName').textContent = entry ? ('المفصل المحدد: ' + entry.label) : 'لا يوجد مفصل';
+  const cur = state.manualPose[key] || { x: 0, y: 0, z: 0 };
+  $('slRotX').value = Math.round(cur.x); $('outRotX').textContent = Math.round(cur.x) + '°';
+  $('slRotY').value = Math.round(cur.y); $('outRotY').textContent = Math.round(cur.y) + '°';
+  $('slRotZ').value = Math.round(cur.z); $('outRotZ').textContent = Math.round(cur.z) + '°';
+}
+
+/* =========================================================================
+   7. MANDATORY RIGGING: AUTO-RIG 17 (+ Symmetrical Joint Editor), FLEX 5, PARTS
+   ========================================================================= */
+function snapshotStaticMeshesFrom(root) {
+  // Bake normalized geometry clones in clean 1.75m Y=0 space for zero-accumulation re-rigging
+  root.updateMatrixWorld(true);
+  _box0.setFromObject(root);
+  const size = _box0.getSize(new THREE.Vector3());
+  const center = _box0.getCenter(new THREE.Vector3());
+  const h = Math.max(0.05, size.y);
+  const s = 1.75 / h;
+  const shift = new THREE.Matrix4().makeTranslation(-center.x * s, -_box0.min.y * s, -center.z * s);
+  const scaleM = new THREE.Matrix4().makeScale(s, s, s);
+  const normM = new THREE.Matrix4().multiplyMatrices(shift, scaleM);
+
+  const list = [];
+  root.traverse(o => {
+    if (!o.isMesh || !o.geometry) return;
+    const g = o.geometry.clone();
+    const xform = new THREE.Matrix4().multiplyMatrices(normM, o.matrixWorld);
+    g.applyMatrix4(xform);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    const mat = Array.isArray(o.material) ? o.material.map(m => m.clone()) : (o.material ? o.material.clone() : new THREE.MeshStandardMaterial({ color: 0xb7a7d6, roughness: 0.55 }));
+    list.push({ name: o.name || 'Part_' + list.length, geometry: g, material: mat });
+  });
+  return list;
+}
+
+function getDefaultJointPositions17() {
+  // Clean symmetrical human layout in 1.75m space
+  let minX = -0.35, maxX = 0.35, minZ = -0.15, maxZ = 0.15;
+  const b = new THREE.Box3();
+  for (const m of state.originalStaticMeshes) {
+    m.geometry.computeBoundingBox();
+    b.union(m.geometry.boundingBox);
+  }
+  if (!b.isEmpty()) { minX = b.min.x; maxX = b.max.x; minZ = b.min.z; maxZ = b.max.z; }
+  const halfSpan = Math.max(0.24, Math.min(0.85, (maxX - minX) * 0.46));
+  const cz = (minZ + maxZ) * 0.5;
+  return {
+    Hips:          new THREE.Vector3(0, 0.92, cz),
+    Spine:         new THREE.Vector3(0, 1.09, cz),
+    Chest:         new THREE.Vector3(0, 1.29, cz),
+    Neck:          new THREE.Vector3(0, 1.48, cz),
+    Head:          new THREE.Vector3(0, 1.62, cz),
+    LeftUpperArm:  new THREE.Vector3(0.18, 1.41, cz),
+    LeftLowerArm:  new THREE.Vector3(halfSpan * 0.68, 1.18, cz),
+    LeftHand:      new THREE.Vector3(halfSpan * 0.96, 0.96, cz),
+    RightUpperArm: new THREE.Vector3(-0.18, 1.41, cz),
+    RightLowerArm: new THREE.Vector3(-halfSpan * 0.68, 1.18, cz),
+    RightHand:     new THREE.Vector3(-halfSpan * 0.96, 0.96, cz),
+    LeftUpperLeg:  new THREE.Vector3(0.10, 0.88, cz),
+    LeftLowerLeg:  new THREE.Vector3(0.105, 0.48, cz),
+    LeftFoot:      new THREE.Vector3(0.11, 0.08, cz),
+    RightUpperLeg: new THREE.Vector3(-0.10, 0.88, cz),
+    RightLowerLeg: new THREE.Vector3(-0.105, 0.48, cz),
+    RightFoot:     new THREE.Vector3(-0.11, 0.08, cz)
+  };
+}
+
+const RIG17_PARENTS = {
+  Hips: null, Spine: 'Hips', Chest: 'Spine', Neck: 'Chest', Head: 'Neck',
+  LeftUpperArm: 'Chest', LeftLowerArm: 'LeftUpperArm', LeftHand: 'LeftLowerArm',
+  RightUpperArm: 'Chest', RightLowerArm: 'RightUpperArm', RightHand: 'RightLowerArm',
+  LeftUpperLeg: 'Hips', LeftLowerLeg: 'LeftUpperLeg', LeftFoot: 'LeftLowerLeg',
+  RightUpperLeg: 'Hips', RightLowerLeg: 'RightUpperLeg', RightFoot: 'RightLowerLeg'
+};
+
+function buildAutoRig17(customJointPos) {
+  if (!state.originalStaticMeshes.length) { showToast('استورد مجسماً أولاً.'); return; }
+  clearJointEditor();
+  clearGroupDeep(rigRoot);
+  state.bones = {};
+  state.fingerBones = { L: [], R: [] };
+  state.manualPose = {};
+  state.smoothPose = {};
+
+  const jp = customJointPos || state.jointPosMap || getDefaultJointPositions17();
+  state.jointPosMap = jp;
+
+  const order = Object.keys(RIG17_PARENTS);
+  const boneArr = [];
+  const boneSegs = [];
+
+  for (let i = 0; i < order.length; i++) {
+    const name = order[i];
+    const b = new THREE.Bone();
+    b.name = name;
+    const pName = RIG17_PARENTS[name];
+    if (!pName) {
+      b.position.copy(jp[name]);
+      rigRoot.add(b);
+    } else {
+      b.position.copy(jp[name]).sub(jp[pName]);
+      state.bones[pName].add(b);
+    }
+    state.bones[name] = b;
+    boneArr.push(b);
+    const parentPos = pName ? jp[pName] : jp[name];
+    const endPos = jp[name];
+    boneSegs.push({
+      name,
+      ax: parentPos.x, ay: parentPos.y, az: parentPos.z,
+      bx: endPos.x, by: endPos.y, bz: endPos.z,
+      side: name.startsWith('Left') ? 1 : (name.startsWith('Right') ? -1 : 0),
+      isLeg: /Leg|Foot/.test(name),
+      isArm: /Arm|Hand/.test(name)
+    });
+  }
+
+  userRoot.position.set(0, 0, 0);
+  userRoot.rotation.set(0, 0, 0);
+  modelRoot.position.set(0, 0, 0);
+  modelRoot.rotation.set(0, 0, 0);
+  modelRoot.scale.set(1, 1, 1);
+  rigRoot.updateMatrixWorld(true);
+
+  const skeleton = new THREE.Skeleton(boneArr);
+  skeleton.calculateInverses();
+
+  // Anatomical vertex skinning per mesh (strict L/R & vertical masks)
+  for (const src of state.originalStaticMeshes) {
+    const geo = src.geometry.clone();
+    const pos = geo.attributes.position;
+    const vCount = pos.count;
+    const skinIndices = new Uint16Array(vCount * 4);
+    const skinWeights = new Float32Array(vCount * 4);
+
+    for (let v = 0; v < vCount; v++) {
+      const px = pos.getX(v), py = pos.getY(v), pz = pos.getZ(v);
+      const topI = [0, 0, 0, 0], topW = [0, 0, 0, 0];
+
+      for (let bi = 0; bi < boneSegs.length; bi++) {
+        const s = boneSegs[bi];
+        // Prevent opposite limb cross-bleeding
+        if (s.isLeg && ((s.side === 1 && px < -0.025) || (s.side === -1 && px > 0.025) || py > 1.02)) continue;
+        if (s.isArm && ((s.side === 1 && px < 0.08) || (s.side === -1 && px > -0.08) || py < 0.72)) continue;
+        if (s.name === 'Head' && py < 1.38) continue;
+        if (s.name === 'Neck' && (py < 1.32 || py > 1.62)) continue;
+        if ((s.name === 'Chest' || s.name === 'Spine') && Math.abs(px) > 0.34) continue;
+
+        const dSq = distPointToSegSq(px, py, pz, s.ax, s.ay, s.az, s.bx, s.by, s.bz);
+        const w = 1 / Math.pow(dSq + 0.0022, 2.2);
+        if (w > topW[3]) {
+          topW[3] = w; topI[3] = bi;
+          for (let k = 3; k > 0; k--) {
+            if (topW[k] > topW[k - 1]) {
+              const tw = topW[k - 1], ti = topI[k - 1];
+              topW[k - 1] = topW[k]; topI[k - 1] = topI[k];
+              topW[k] = tw; topI[k] = ti;
+            }
+          }
+        }
+      }
+      let sum = topW[0] + topW[1] + topW[2] + topW[3];
+      if (sum < 1e-8) { topI[0] = 0; topW[0] = 1; sum = 1; }
+      for (let k = 0; k < 4; k++) {
+        skinIndices[v * 4 + k] = topI[k];
+        skinWeights[v * 4 + k] = topW[k] / sum;
+      }
+    }
+    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndices, 4));
+    geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeights, 4));
+
+    const mat = Array.isArray(src.material) ? src.material.map(m => m.clone()) : src.material.clone();
+    const sm = new THREE.SkinnedMesh(geo, mat);
+    sm.name = src.name;
+    sm.castShadow = !IS_MOBILE;
+    sm.receiveShadow = true;
+    rigRoot.add(sm);
+    sm.bind(skeleton, new THREE.Matrix4());
+  }
+
+  state.allRigNodes = [];
+  rigRoot.traverse(o => state.allRigNodes.push(o));
+  captureImmutableRest(rigRoot);
+  state.rigKind = 'auto17';
+  state.rigInfoText = `<b>${state.charName}</b><br>الربط: <b>AUTO-RIG 17</b> (17 عظمة بشرية تشريحية، ارتفاع 1.75m)`;
+  state.hasChar = true;
+  refreshRigUI();
+  groundCharacterOnSpatial();
+  showToast('تم تطبيق الربط الإجباري AUTO-RIG 17 بنجاح');
+}
+
+function buildFlex5() {
+  if (!state.originalStaticMeshes.length) { showToast('استورد مجسماً أولاً.'); return; }
+  clearJointEditor();
+  clearGroupDeep(rigRoot);
+  state.bones = {}; state.fingerBones = { L: [], R: [] };
+  state.manualPose = {}; state.smoothPose = {};
+
+  const names = ['FlexBase', 'FlexSeg1', 'FlexSeg2', 'FlexSeg3', 'FlexTip'];
+  const ys = [0.05, 0.45, 0.88, 1.30, 1.70];
+  const bones = [];
+  for (let i = 0; i < 5; i++) {
+    const b = new THREE.Bone(); b.name = names[i];
+    if (i === 0) { b.position.set(0, ys[0], 0); rigRoot.add(b); }
+    else { b.position.set(0, ys[i] - ys[i - 1], 0); bones[i - 1].add(b); }
+    bones.push(b);
+    state.bones[names[i]] = b;
+  }
+  modelRoot.position.set(0, 0, 0); modelRoot.rotation.set(0, 0, 0); modelRoot.scale.set(1, 1, 1);
+  rigRoot.updateMatrixWorld(true);
+  const skeleton = new THREE.Skeleton(bones);
+  skeleton.calculateInverses();
+
+  for (const src of state.originalStaticMeshes) {
+    const geo = src.geometry.clone();
+    const pos = geo.attributes.position;
+    const vc = pos.count;
+    const si = new Uint16Array(vc * 4);
+    const sw = new Float32Array(vc * 4);
+    for (let v = 0; v < vc; v++) {
+      const py = pos.getY(v);
+      const t = clampVal(py / 1.75, 0, 1) * 4;
+      const i0 = Math.min(3, Math.floor(t));
+      const frac = t - i0;
+      si[v * 4] = i0; si[v * 4 + 1] = i0 + 1;
+      sw[v * 4] = 1 - frac; sw[v * 4 + 1] = frac;
+    }
+    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+    geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+    const sm = new THREE.SkinnedMesh(geo, Array.isArray(src.material) ? src.material.map(m => m.clone()) : src.material.clone());
+    sm.name = src.name;
+    rigRoot.add(sm);
+    sm.bind(skeleton, new THREE.Matrix4());
+  }
+  state.allRigNodes = []; rigRoot.traverse(o => state.allRigNodes.push(o));
+  captureImmutableRest(rigRoot);
+  state.rigKind = 'flex5';
+  state.rigInfoText = `<b>${state.charName}</b><br>الربط: <b>FLEX 5</b> (سلسلة مرنة من 5 مفاصل لغير البشر)`;
+  state.hasChar = true;
+  refreshRigUI();
+  groundCharacterOnSpatial();
+  showToast('تم تطبيق FLEX 5 بنجاح');
+}
+
+function buildPartsRig() {
+  if (!state.originalStaticMeshes.length) { showToast('استورد مجسماً أولاً.'); return; }
+  clearJointEditor();
+  clearGroupDeep(rigRoot);
+  state.bones = {}; state.fingerBones = { L: [], R: [] };
+  state.manualPose = {}; state.smoothPose = {};
+
+  modelRoot.position.set(0, 0, 0); modelRoot.rotation.set(0, 0, 0); modelRoot.scale.set(1, 1, 1);
+  state.originalStaticMeshes.forEach((src, idx) => {
+    const geo = src.geometry.clone();
+    geo.computeBoundingBox();
+    const ctr = geo.boundingBox.getCenter(new THREE.Vector3());
+    const pivot = new THREE.Group();
+    const key = src.name || ('Part_' + (idx + 1));
+    pivot.name = key;
+    pivot.position.copy(ctr);
+    const mesh = new THREE.Mesh(geo, Array.isArray(src.material) ? src.material.map(m => m.clone()) : src.material.clone());
+    mesh.position.copy(ctr).negate();
+    mesh.castShadow = !IS_MOBILE;
+    mesh.receiveShadow = true;
+    pivot.add(mesh);
+    rigRoot.add(pivot);
+    state.bones[key] = pivot;
+  });
+
+  state.allRigNodes = []; rigRoot.traverse(o => state.allRigNodes.push(o));
+  captureImmutableRest(rigRoot);
+  state.rigKind = 'parts';
+  state.rigInfoText = `<b>${state.charName}</b><br>الربط: <b>PARTS</b> (${state.originalStaticMeshes.length} جزءاً مستقلاً قابلاً للتدوير)`;
+  state.hasChar = true;
+  refreshRigUI();
+  groundCharacterOnSpatial();
+  showToast('تم تحويل الأجزاء المنفصلة إلى مفاصل PARTS');
+}
+
+function clearJointEditor() {
+  state.editingJoints = false;
+  state.jointDragObj = null;
+  while (jointEditorGroup.children.length) jointEditorGroup.remove(jointEditorGroup.children[0]);
+  jointSphereMeshes.clear();
+  $('btnApplyJoints').style.display = 'none';
+  $('btnEditJoints').classList.remove('active');
+}
+
+function toggleJointEditor() {
+  if (!state.originalStaticMeshes.length) { showToast('استورد مجسماً ثابتاً أولاً لتعديل نقاط المفاصل.'); return; }
+  if (state.editingJoints) { clearJointEditor(); return; }
+  if (!state.jointPosMap) state.jointPosMap = getDefaultJointPositions17();
+  state.editingJoints = true;
+  $('btnEditJoints').classList.add('active');
+  $('btnApplyJoints').style.display = 'inline-flex';
+  state.pathMode = 'orbit'; updatePathModeBtns();
+
+  for (const [name, p] of Object.entries(state.jointPosMap)) {
+    const col = name.startsWith('Left') ? 0x38bdf8 : (name.startsWith('Right') ? 0xf472b6 : 0xa78bfa);
+    const sp = new THREE.Mesh(_jointGeo, new THREE.MeshBasicMaterial({ color: col, depthTest: false }));
+    sp.renderOrder = 1000;
+    sp.position.copy(p).add(userRoot.position);
+    sp.userData.jointName = name;
+    jointEditorGroup.add(sp);
+    jointSphereMeshes.set(name, sp);
+  }
+  showToast('اسحب الكرات المضيئة لضبط المفاصل، ثم اضغط «تطبيق الربط».');
+}
+
+async function handleImportCharacter(file) {
+  if (!file) return;
+  try {
+    showToast('جارٍ استيراد وتحليل: ' + file.name);
+    const res = await parseAssetFile(file);
+    clearJointEditor();
+    clearGroupDeep(rigRoot);
+    state.bones = {}; state.fingerBones = { L: [], R: [] };
+    state.manualPose = {}; state.smoothPose = {}; state.relaxOffsets.clear();
+    state.undoStack = []; state.redoStack = [];
+    state.charName = file.name.replace(/\.[^/.]+$/, '');
+    state.jointPosMap = null;
+
+    const det = detectBones(res.object, res.gltf);
+    state.originalStaticMeshes = snapshotStaticMeshesFrom(res.object);
+
+    if (det.count >= 4 && Object.keys(det.map).length >= 4) {
+      rigRoot.add(res.object);
+      state.bones = det.map;
+      state.fingerBones = det.fingers;
+      normalizeModelRoot(1.75);
+      relaxArmsFromTPose();
+      state.allRigNodes = []; rigRoot.traverse(o => state.allRigNodes.push(o));
+      captureImmutableRest(rigRoot);
+      restoreImmutableRest();
+      state.rigKind = 'humanoid';
+      state.hasChar = true;
+      const mappedCount = Object.keys(state.bones).length;
+      state.rigInfoText = `<b>${state.charName}</b> (${res.ext.toUpperCase()})<br>هيكل مكتشف تلقائياً: <b>${mappedCount}/17</b> عظمة (${det.count} إجمالاً) · تم استبعاد الشعر/التنانير`;
+      refreshRigUI();
+      groundCharacterOnSpatial();
+      showToast('تم الكشف التلقائي وتطبيع الطول (1.75m)');
+    } else {
+      // Static mesh -> apply mandatory AUTO-RIG 17 automatically!
+      buildAutoRig17();
+      showToast('مجسم ثابت بدون عظام — تم تطبيق AUTO-RIG 17 إجبارياً');
+    }
+    $('welcomeCard').classList.add('hidden');
+    applyBestShot();
+  } catch (err) {
+    console.error(err);
+    showToast('فشل استيراد الملف: ' + (err.message || err), 4200);
+  }
+}
+
+/* =========================================================================
+   8. SPATIAL MAP 48x48 (O(1) Grounding, Ceiling Check & Obstacle Avoidance)
+   ========================================================================= */
+const SP_RES = 48;
+function bakeSpatialMap() {
+  if (!envRoot.children.length) {
+    state.spatial = null;
+    $('spatialInfo').textContent = 'لا توجد بيئة — الشخصية مثبّتة على أرضية الاستوديو y = 0.';
+    return;
+  }
+  envRoot.updateMatrixWorld(true);
+  _box0.setFromObject(envRoot);
+  if (_box0.isEmpty()) return;
+  const minX = _box0.min.x - 1, maxX = _box0.max.x + 1;
+  const minZ = _box0.min.z - 1, maxZ = _box0.max.z + 1;
+  const maxY = _box0.max.y + 5;
+  const cellW = (maxX - minX) / SP_RES;
+  const cellD = (maxZ - minZ) / SP_RES;
+  const groundArr = new Float32Array(SP_RES * SP_RES);
+  const ceilArr = new Float32Array(SP_RES * SP_RES);
+  const blockedArr = new Uint8Array(SP_RES * SP_RES);
+  const hasCeilArr = new Uint8Array(SP_RES * SP_RES);
+
+  const envMeshes = [];
+  envRoot.traverse(o => { if (o.isMesh) envMeshes.push(o); });
+  let indoorCount = 0, blockedCount = 0;
+
+  for (let iz = 0; iz < SP_RES; iz++) {
+    for (let ix = 0; ix < SP_RES; ix++) {
+      const idx = iz * SP_RES + ix;
+      const wx = minX + (ix + 0.5) * cellW;
+      const wz = minZ + (iz + 0.5) * cellD;
+      _ray0.set(_v0.set(wx, maxY, wz), _v1.set(0, -1, 0));
+      const hits = _ray0.intersectObjects(envMeshes, false);
+      if (hits.length) {
+        const lowest = hits[hits.length - 1].point.y;
+        const highest = hits[0].point.y;
+        groundArr[idx] = lowest;
+        if (hits.length >= 2 && highest - lowest > 2.1) {
+          hasCeilArr[idx] = 1;
+          ceilArr[idx] = highest;
+          indoorCount++;
+        } else {
+          hasCeilArr[idx] = 0;
+          ceilArr[idx] = maxY;
+        }
+        // Detect steep wall step relative to cell floor
+        const slope = hits[0].face ? Math.abs(hits[0].face.normal.y) : 1;
+        if (hits.length === 1 && slope < 0.45 && highest - _box0.min.y > 0.7) {
+          blockedArr[idx] = 1;
+          blockedCount++;
+        }
+      } else {
+        groundArr[idx] = 0;
+        ceilArr[idx] = maxY;
+      }
+    }
+  }
+  state.spatial = { minX, maxX, minZ, maxZ, cellW, cellD, groundArr, ceilArr, hasCeilArr, blockedArr };
+  $('spatialInfo').innerHTML = `مخبوزة <b>48×48 (O(1))</b> · أسقف داخلية: <b>${indoorCount}</b> · عوائق: <b>${blockedCount}</b>`;
+  groundCharacterOnSpatial();
+}
+
+function querySpatialCell(x, z) {
+  const sp = state.spatial;
+  if (!sp) return { groundY: 0, hasCeil: false, ceilY: 30, blocked: false };
+  const ix = clampVal(Math.floor((x - sp.minX) / sp.cellW), 0, SP_RES - 1);
+  const iz = clampVal(Math.floor((z - sp.minZ) / sp.cellD), 0, SP_RES - 1);
+  const idx = iz * SP_RES + ix;
+  return {
+    groundY: sp.groundArr[idx],
+    hasCeil: sp.hasCeilArr[idx] === 1,
+    ceilY: sp.ceilArr[idx],
+    blocked: sp.blockedArr[idx] === 1
+  };
+}
+
+function avoidObstaclePoint(pos) {
+  if (!state.avoidObstacles || !state.spatial) return pos;
+  const c = querySpatialCell(pos.x, pos.z);
+  if (!c.blocked) return pos;
+  const sp = state.spatial;
+  const step = Math.max(sp.cellW, sp.cellD);
+  for (let r = 1; r <= 3; r++) {
+    for (let a = 0; a < 8; a++) {
+      const ang = a * Math.PI * 0.25;
+      const nx = pos.x + Math.cos(ang) * step * r;
+      const nz = pos.z + Math.sin(ang) * step * r;
+      const nc = querySpatialCell(nx, nz);
+      if (!nc.blocked) { pos.x = nx; pos.z = nz; pos.y = nc.groundY; return pos; }
+    }
+  }
+  return pos;
+}
+
+function groundCharacterOnSpatial() {
+  if (!state.hasChar) return;
+  const info = querySpatialCell(userRoot.position.x, userRoot.position.z);
+  if (!state.pathPlaying) userRoot.position.y = info.groundY;
+}
+
+async function handleImportEnv(file) {
+  if (!file) return;
+  try {
+    showToast('جارٍ استيراد المكان: ' + file.name);
+    const res = await parseAssetFile(file);
+    clearGroupDeep(envRoot);
+    envRoot.add(res.object);
+    envRoot.updateMatrixWorld(true);
+    _box0.setFromObject(envRoot);
+    if (!_box0.isEmpty()) {
+      res.object.position.y -= _box0.min.y;
+    }
+    bakeSpatialMap();
+    $('welcomeCard').classList.add('hidden');
+    showToast('تم استيراد البيئة وخبز الخريطة المكانية 48×48');
+  } catch (err) {
+    showToast('خطأ في استيراد البيئة: ' + (err.message || err), 4000);
+  }
+}
+
+/* =========================================================================
+   9. PATH ENGINE (Draw + Draggable Nodes + Arc-Length LUT 256)
+   ========================================================================= */
+function rebuildPathVisuals() {
+  const n = state.pathNodes.length;
+  for (let i = 0; i < MAX_WAYPOINT_POOL; i++) {
+    const wp = waypointPool[i];
+    if (i < n) {
+      wp.visible = true;
+      wp.position.copy(state.pathNodes[i].pos);
+      wp.position.y += 0.08;
+      const t = state.pathNodes[i].type;
+      wp.material.color.setHex(WP_COLORS[t] || WP_COLORS.walk);
+      const sc = i === state.selectedNodeIdx ? 1.45 : 1.0;
+      wp.scale.setScalar(sc);
+    } else wp.visible = false;
+  }
+  if (n >= 2) {
+    const pts = state.pathNodes.map(nd => nd.pos);
+    state.pathLUT = buildArcLUT(pts, 256);
+    const arr = pathLineGeo.attributes.position.array;
+    for (let i = 0; i <= 256; i++) {
+      const p = state.pathLUT.pts[i];
+      arr[i * 3] = p.x; arr[i * 3 + 1] = p.y + 0.03; arr[i * 3 + 2] = p.z;
+    }
+    pathLineGeo.attributes.position.needsUpdate = true;
+    pathLineGeo.setDrawRange(0, 257);
+    $('pathInfo').textContent = `نقاط المسار: ${n} | الطول: ${state.pathLUT.total.toFixed(1)}m`;
+  } else {
+    state.pathLUT = null;
+    pathLineGeo.setDrawRange(0, 0);
+    $('pathInfo').textContent = `نقاط المسار: ${n} | الطول: 0.0m`;
+  }
+}
+
+function updatePathModeBtns() {
+  $('btnModeOrbit').classList.toggle('active', state.pathMode === 'orbit');
+  $('btnModeDraw').classList.toggle('active', state.pathMode === 'draw');
+  $('btnModeNodes').classList.toggle('active', state.pathMode === 'nodes');
+  controls.enabled = state.pathMode === 'orbit' && !state.editingJoints;
+}
+
+function getCurrentNodeTypeAtNorm(u) {
+  const n = state.pathNodes.length;
+  if (n === 0) return 'walk';
+  const idx = clampVal(Math.round(u * (n - 1)), 0, n - 1);
+  return state.pathNodes[idx].type;
+}
+
+/* =========================================================================
+   10. 8-STAGE BIOMECHANICAL WALK, MANUAL FK/IK, HAND PRESETS & UNDO/REDO
+   ========================================================================= */
+const WALK_PRESETS = {
+  normal:  { stride: 0.52, arm: 0.42, bounce: 0.045, twist: 0.14, crouch: 0.0,  abduct: 0.08 },
+  heroic:  { stride: 0.58, arm: 0.36, bounce: 0.055, twist: 0.18, crouch: 0.0,  abduct: 0.14 },
+  rush:    { stride: 0.72, arm: 0.65, bounce: 0.068, twist: 0.22, crouch: 0.06, abduct: 0.10 },
+  stealth: { stride: 0.38, arm: 0.22, bounce: 0.020, twist: 0.08, crouch: 0.14, abduct: 0.12 }
+};
+
+function rotBoneDelta(slot, x, y, z) {
+  const b = state.bones[slot];
+  if (!b) return;
+  _e0.set(x, y, z, 'YXZ');
+  _q0.setFromEuler(_e0);
+  b.quaternion.multiply(_q0);
+}
+
+function applyWalkAndPose(dt, activeMotionType) {
+  if (!state.hasChar) return;
+  restoreImmutableRest();
+
+  const bW = state.pathPlaying ? state.walkBlend : 0;
+  const preset = WALK_PRESETS[state.walkStyle] || WALK_PRESETS.normal;
+  const isRun = activeMotionType === 'run';
+  const isIdle = activeMotionType === 'idle' || !state.pathPlaying;
+  const isJump = activeMotionType === 'jump';
+
+  const ph = state.walkPhase;
+  const s = Math.sin(ph), c = Math.cos(ph);
+  const s2 = Math.sin(ph * 2);
+
+  if (bW > 0.001 && !isIdle && state.rigKind !== 'parts') {
+    const k = bW * (isRun ? 1.32 : 1.0);
+    if (state.rigKind === 'flex5') {
+      rotBoneDelta('FlexSeg1', 0.12 * s * k, 0.1 * c * k, 0.08 * s2 * k);
+      rotBoneDelta('FlexSeg2', 0.14 * s * k, 0, -0.1 * c * k);
+      rotBoneDelta('FlexSeg3', -0.1 * s * k, 0, 0.08 * s * k);
+    } else {
+      // 8-stage human biomechanical walk:
+      // 1) Pelvis bob/tilt/lateral sway
+      if (state.bones.Hips) {
+        const jumpArc = isJump ? Math.max(0, Math.sin(ph * 0.85)) * 0.42 : 0;
+        state.bones.Hips.position.y += (preset.bounce * Math.abs(s2) - preset.crouch + jumpArc) * k;
+        rotBoneDelta('Hips', (isRun ? 0.14 : 0.04) * k, -preset.twist * 0.55 * s * k, 0.055 * c * k);
+      }
+      // 2) Counter-rotating spine & chest
+      rotBoneDelta('Spine', 0.04 * k, preset.twist * 0.65 * s * k, -0.03 * c * k);
+      rotBoneDelta('Chest', 0.03 * k, preset.twist * 0.85 * s * k, -0.025 * c * k);
+      // 3) Stabilized head counter-rotation
+      rotBoneDelta('Neck', -0.02 * k, -preset.twist * 0.35 * s * k, 0);
+      rotBoneDelta('Head', -0.02 * k, -preset.twist * 0.4 * s * k, 0);
+      // 4) Opposite arm swing with slight lateral abduction clearance
+      const armAmp = preset.arm * k;
+      rotBoneDelta('LeftUpperArm',  -armAmp * s, 0, -preset.abduct * k);
+      rotBoneDelta('RightUpperArm',  armAmp * s, 0,  preset.abduct * k);
+      rotBoneDelta('LeftLowerArm',  -(0.25 + 0.35 * Math.max(0, -s)) * k, 0, 0);
+      rotBoneDelta('RightLowerArm', -(0.25 + 0.35 * Math.max(0,  s)) * k, 0, 0);
+      // 5) Legs & strictly forward-bending knees
+      const legAmp = preset.stride * k;
+      rotBoneDelta('LeftUpperLeg',   legAmp * s - preset.crouch * k, 0, 0);
+      rotBoneDelta('RightUpperLeg', -legAmp * s - preset.crouch * k, 0, 0);
+      const kneeL = Math.max(0, isJump ? 0.85 : (-c * 0.72 + (isRun ? 0.35 : 0.12))) * k;
+      const kneeR = Math.max(0, isJump ? 0.85 : ( c * 0.72 + (isRun ? 0.35 : 0.12))) * k;
+      rotBoneDelta('LeftLowerLeg',  kneeL, 0, 0);
+      rotBoneDelta('RightLowerLeg', kneeR, 0, 0);
+      // 6) Ankle/foot pitch & ground flattening
+      rotBoneDelta('LeftFoot',  clampVal(-legAmp * s * 0.55 - kneeL * 0.35, -0.45, 0.45), 0, 0);
+      rotBoneDelta('RightFoot', clampVal( legAmp * s * 0.55 - kneeR * 0.35, -0.45, 0.45), 0, 0);
+    }
+  } else if (state.rigKind !== 'parts') {
+    // Subtle breathing idle
+    const br = Math.sin(performance.now() * 0.0022);
+    rotBoneDelta('Chest', br * 0.025, 0, 0);
+    rotBoneDelta('Head', -br * 0.015, 0, 0);
+  }
+
+  // Hybrid FK/IK manual pose smoothed with critical damping (smoothDamp)
+  for (const j of state.selectableJoints) {
+    const tgt = state.manualPose[j.key];
+    if (!tgt) continue;
+    let sm = state.smoothPose[j.key];
+    if (!sm) { sm = state.smoothPose[j.key] = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 }; }
+    const vx = { v: sm.vx }, vy = { v: sm.vy }, vz = { v: sm.vz };
+    sm.x = smoothDampVal(sm.x, tgt.x, vx, 0.09, dt, 540);
+    sm.y = smoothDampVal(sm.y, tgt.y, vy, 0.09, dt, 540);
+    sm.z = smoothDampVal(sm.z, tgt.z, vz, 0.09, dt, 540);
+    sm.vx = vx.v; sm.vy = vy.v; sm.vz = vz.v;
+    if (Math.abs(sm.x) + Math.abs(sm.y) + Math.abs(sm.z) > 0.05) {
+      rotBoneDelta(j.key, sm.x * DEG2RAD, sm.y * DEG2RAD, sm.z * DEG2RAD);
+    }
+  }
+}
+
+function clampJointAngles(key, axis, deg) {
+  if (!state.clampLimits) return deg;
+  if (/LowerLeg/.test(key) && axis === 'x') return clampVal(deg, 0, 145); // Knees bend forward only!
+  if (/LowerArm/.test(key) && axis === 'x') return clampVal(deg, -145, 5); // No elbow hyperextension
+  if (/Head/.test(key)) return clampVal(deg, axis === 'y' ? -68 : -38, axis === 'y' ? 68 : 38);
+  if (/UpperLeg/.test(key) && axis === 'x') return clampVal(deg, -110, 65);
+  return clampVal(deg, -130, 130);
+}
+
+function pushUndo() {
+  state.undoStack.push(JSON.stringify(state.manualPose));
+  if (state.undoStack.length > 25) state.undoStack.shift();
+  state.redoStack.length = 0;
+}
+function doUndo() {
+  if (!state.undoStack.length) { showToast('لا توجد خطوات للتراجع.'); return; }
+  state.redoStack.push(JSON.stringify(state.manualPose));
+  state.manualPose = JSON.parse(state.undoStack.pop());
+  if (state.selectedJointKey) selectJoint(state.selectedJointKey);
+  showToast('تم التراجع');
+}
+function doRedo() {
+  if (!state.redoStack.length) { showToast('لا توجد خطوات للإعادة.'); return; }
+  state.undoStack.push(JSON.stringify(state.manualPose));
+  state.manualPose = JSON.parse(state.redoStack.pop());
+  if (state.selectedJointKey) selectJoint(state.selectedJointKey);
+  showToast('تمت الإعادة');
+}
+
+function applyHandPreset(kind) {
+  const allF = [...state.fingerBones.L, ...state.fingerBones.R];
+  if (!allF.length) { showToast('الشخصية الحالية لا تحتوي على عظام أصابع مفصلة.'); return; }
+  const angle = kind === 'fist' ? 1.15 : (kind === 'relax' ? 0.35 : (kind === 'point' ? 0.95 : 0.0));
+  for (const fb of allF) {
+    const isIdx = /index|人差/i.test(fb.name || '');
+    const a = (kind === 'point' && isIdx) ? 0.0 : angle;
+    const isLeft = state.fingerBones.L.includes(fb);
+    state.relaxOffsets.set(fb.uuid, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, isLeft ? -a : a)));
+  }
+  showToast('تم تطبيق وضعية اليد: ' + kind);
+}
+
+/* =========================================================================
+   11. RECORDER, TAKES, GAUSSIAN SMOOTHING & ZERO-GC TIMELINE
+   ========================================================================= */
+function renderTakesList() {
+  const box = $('takesList');
+  if (!state.takes.length) {
+    box.innerHTML = '<div class="stat-line">لا توجد لقطات مسجّلة بعد.</div>';
+    $('timelineWrap').classList.add('hidden');
+    return;
+  }
+  $('timelineWrap').classList.remove('hidden');
+  box.innerHTML = '';
+  state.takes.forEach((tk, idx) => {
+    const d = document.createElement('div');
+    d.className = 'take-item' + (idx === state.activeTakeIdx ? ' active' : '');
+    d.innerHTML = `<span><b>${tk.name}</b> · ${tk.duration.toFixed(1)}s (${tk.frames.length} فريم)</span>`;
+    const row = document.createElement('div');
+    row.className = 'row nowrap';
+    const bPlay = document.createElement('button');
+    bPlay.className = 'btn btn-sm'; bPlay.textContent = '▶';
+    bPlay.onclick = () => { state.activeTakeIdx = idx; state.tlTime = 0; state.tlPlaying = true; renderTakesList(); };
+    const bDel = document.createElement('button');
+    bDel.className = 'btn btn-sm btn-danger'; bDel.textContent = '×';
+    bDel.onclick = () => { state.takes.splice(idx, 1); state.activeTakeIdx = Math.min(state.takes.length - 1, state.activeTakeIdx); renderTakesList(); };
+    row.append(bPlay, bDel);
+    d.appendChild(row);
+    box.appendChild(d);
+  });
+}
+
+function toggleRecording() {
+  if (!state.hasChar) { showToast('استورد شخصية أولاً قبل التسجيل.'); return; }
+  state.recording = !state.recording;
+  $('recDot').classList.toggle('blink', state.recording);
+  $('recDotTop').classList.toggle('blink', state.recording);
+  $('btnRec').classList.toggle('btn-danger', state.recording);
+  $('btnRecTop').classList.toggle('btn-danger', state.recording);
+  if (state.recording) {
+    const tk = { name: 'Take ' + (state.takes.length + 1), frames: [], duration: 0 };
+    state.takes.push(tk);
+    state.activeTakeIdx = state.takes.length - 1;
+    state.tlPlaying = false;
+    state.recAccum = 0;
+    showToast('بدأ التسجيل المستمر ●');
+  } else {
+    renderTakesList();
+    showToast('تم حفظ اللقطة في الخط الزمني');
+  }
+}
+
+function recordTakeSample(dt) {
+  const tk = state.takes[state.activeTakeIdx];
+  if (!tk) return;
+  state.recAccum += dt;
+  if (state.recAccum < 1 / 24 && tk.frames.length > 0) return;
+  state.recAccum = 0;
+  const poses = {};
+  for (const j of state.selectableJoints) {
+    poses[j.key] = [j.obj.quaternion.x, j.obj.quaternion.y, j.obj.quaternion.z, j.obj.quaternion.w];
+  }
+  tk.duration += dt;
+  tk.frames.push({
+    t: tk.duration,
+    pos: [userRoot.position.x, userRoot.position.y, userRoot.position.z],
+    rotY: userRoot.rotation.y,
+    poses
+  });
+  if (tk.frames.length > 1800) toggleRecording();
+}
+
+function smoothActiveTake() {
+  const tk = state.takes[state.activeTakeIdx];
+  if (!tk || tk.frames.length < 5) { showToast('اختر لقطة فيها 5 فريمات على الأقل.'); return; }
+  const xs = gaussianSmooth1D(tk.frames.map(f => f.pos[0]), 2);
+  const ys = gaussianSmooth1D(tk.frames.map(f => f.pos[1]), 2);
+  const zs = gaussianSmooth1D(tk.frames.map(f => f.pos[2]), 2);
+  const rys = gaussianSmooth1D(tk.frames.map(f => f.rotY), 2);
+  for (let i = 0; i < tk.frames.length; i++) {
+    tk.frames[i].pos[0] = xs[i]; tk.frames[i].pos[1] = ys[i]; tk.frames[i].pos[2] = zs[i];
+    tk.frames[i].rotY = rys[i];
+  }
+  showToast('تم تطبيق التنعيم الغوسي على اللقطة');
+}
+
+function applyTakeAtTime(tk, t) {
+  const n = tk.frames.length;
+  if (!n) return;
+  const clamped = clampVal(t, 0, Math.max(0.01, tk.duration));
+  let idx = 0;
+  for (let i = 0; i < n - 1; i++) {
+    if (tk.frames[i + 1].t >= clamped) { idx = i; break; }
+    idx = i;
+  }
+  const f0 = tk.frames[idx], f1 = tk.frames[Math.min(n - 1, idx + 1)];
+  const span = Math.max(1e-4, f1.t - f0.t);
+  const u = clampVal((clamped - f0.t) / span, 0, 1);
+  userRoot.position.set(
+    lerpVal(f0.pos[0], f1.pos[0], u),
+    lerpVal(f0.pos[1], f1.pos[1], u),
+    lerpVal(f0.pos[2], f1.pos[2], u)
+  );
+  userRoot.rotation.y = lerpVal(f0.rotY, f1.rotY, u);
+  for (const j of state.selectableJoints) {
+    const a = f0.poses[j.key], b = f1.poses[j.key];
+    if (a && b) {
+      _q0.set(a[0], a[1], a[2], a[3]);
+      _q1.set(b[0], b[1], b[2], b[3]);
+      j.obj.quaternion.slerpQuaternions(_q0, _q1, u);
+    }
+  }
+}
+
+let _lastTLPx = -1;
+function updateTimelineUI(frac, timeSec) {
+  const trackW = $('tlTrack').clientWidth || 160;
+  const px = Math.round(clampVal(frac, 0, 1) * Math.max(0, trackW - 4));
+  if (px !== _lastTLPx) {
+    _lastTLPx = px;
+    $('tlHead').style.transform = `translate3d(${px}px,0,0)`;
+    $('tlFill').style.transform = `scaleX(${clampVal(frac, 0, 1).toFixed(3)})`;
+  }
+  $('tlTime').textContent = timeSec.toFixed(1) + 's';
+}
+
+/* =========================================================================
+   12. CINEMATIC CAMERA (Lenses 24/35/50/85mm, Damping, Wall Clamp, Best Shot)
+   ========================================================================= */
+function setLensMM(mm) {
+  state.lensMM = mm;
+  const fov = 2 * Math.atan(24 / (2 * mm)) * RAD2DEG;
+  camera.fov = clampVal(fov, 16, 75);
+  camera.updateProjectionMatrix();
+  document.querySelectorAll('.lens-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.mm) === mm));
+}
+
+function applyBestShot() {
+  const targetY = userRoot.position.y + 0.96;
+  const dist = state.lensMM >= 85 ? 4.6 : (state.lensMM >= 50 ? 3.8 : (state.lensMM >= 35 ? 3.4 : 3.0));
+  controls.target.set(userRoot.position.x, targetY, userRoot.position.z);
+  camera.position.set(userRoot.position.x + dist * 0.42, targetY + 0.55, userRoot.position.z + dist * 0.95);
+  controls.update();
+}
+
+function updateCinematicCamera(dt) {
+  if (state.camMode === 'follow' && state.hasChar) {
+    _v3.set(userRoot.position.x, userRoot.position.y + 1.05, userRoot.position.z);
+    _v4.set(
+      userRoot.position.x - Math.sin(userRoot.rotation.y) * 3.8,
+      userRoot.position.y + 2.0,
+      userRoot.position.z - Math.cos(userRoot.rotation.y) * 3.8
+    );
+    smoothDampVec3(camera.position, _v4, _velCamPos, 0.35, dt);
+    smoothDampVec3(controls.target, _v3, _velCamTgt, 0.25, dt);
+  } else if (state.camMode === 'auto' && state.hasChar) {
+    state.autoDirTimer += dt;
+    state.autoDirAngle += dt * 0.26;
+    const elev = 1.45 + Math.sin(state.autoDirTimer * 0.45) * 0.55;
+    const dist = 3.2 + Math.cos(state.autoDirTimer * 0.3) * 0.7;
+    _v3.set(userRoot.position.x, userRoot.position.y + 0.95, userRoot.position.z);
+    _v4.set(
+      userRoot.position.x + Math.sin(state.autoDirAngle) * dist,
+      userRoot.position.y + elev,
+      userRoot.position.z + Math.cos(state.autoDirAngle) * dist
+    );
+    smoothDampVec3(camera.position, _v4, _velCamPos, 0.45, dt);
+    smoothDampVec3(controls.target, _v3, _velCamTgt, 0.3, dt);
+  }
+  // Spatial map wall/ceiling camera clamp
+  if (state.camCollide && state.spatial) {
+    const info = querySpatialCell(camera.position.x, camera.position.z);
+    if (camera.position.y < info.groundY + 0.32) camera.position.y = info.groundY + 0.32;
+    if (info.hasCeil && camera.position.y > info.ceilY - 0.28) camera.position.y = info.ceilY - 0.28;
+  }
+}
+
+/* =========================================================================
+   13. EXPORTS (Godot 4 GLB, JSON Project Save/Load, PNG, WebM)
+   ========================================================================= */
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 1000);
+}
+
+function buildWalkClipForExport() {
+  const times = [];
+  const tracks = [];
+  const steps = 24;
+  const dur = 1.0;
+  for (let i = 0; i <= steps; i++) times.push((i / steps) * dur);
+  const savedPhase = state.walkPhase, savedPlay = state.pathPlaying;
+  state.pathPlaying = true;
+  const qMap = new Map();
+  for (const j of state.selectableJoints) qMap.set(j.key, []);
+
+  for (let i = 0; i <= steps; i++) {
+    state.walkPhase = (i / steps) * Math.PI * 2;
+    applyWalkAndPose(0.016, 'walk');
+    for (const j of state.selectableJoints) {
+      qMap.get(j.key).push(j.obj.quaternion.x, j.obj.quaternion.y, j.obj.quaternion.z, j.obj.quaternion.w);
+    }
+  }
+  state.walkPhase = savedPhase; state.pathPlaying = savedPlay;
+  applyWalkAndPose(0.016, 'idle');
+
+  for (const j of state.selectableJoints) {
+    const arr = qMap.get(j.key);
+    if (arr && arr.length) {
+      tracks.push(new THREE.QuaternionKeyframeTrack(j.obj.name + '.quaternion', times, arr));
+    }
+  }
+  return new THREE.AnimationClip('Walk', dur, tracks);
+}
+
+async function exportGodotGLB() {
+  if (!state.hasChar) { showToast('استورد شخصية أولاً للتصدير.'); return; }
+  showToast('جارٍ تجهيز ملف .GLB لـ Godot 4...');
+  try {
+    const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
+    const exporter = new GLTFExporter();
+    const anims = [];
+    if (state.rigKind !== 'parts' && state.selectableJoints.length) {
+      anims.push(buildWalkClipForExport());
+    }
+    gizmoGroup.visible = false;
+    exporter.parse(
+      modelRoot,
+      (result) => {
+        gizmoGroup.visible = true;
+        if (result instanceof ArrayBuffer) {
+          downloadBlob(new Blob([result], { type: 'model/gltf-binary' }), (state.charName || 'character') + '_godot4.glb');
+          showToast('تم تصدير GLB جاهز لـ Godot 4 (مقياس 1.0m + حركة Walk)', 4200);
+        } else {
+          downloadBlob(new Blob([JSON.stringify(result)], { type: 'application/json' }), (state.charName || 'character') + '_godot4.gltf');
+        }
+      },
+      (err) => { gizmoGroup.visible = true; showToast('فشل تصدير GLB: ' + err); },
+      { binary: true, animations: anims, onlyVisible: true }
+    );
+  } catch (err) {
+    gizmoGroup.visible = true;
+    showToast('تعذّر تحميل GLTFExporter: ' + (err.message || err));
+  }
+}
+
+function exportPNG() {
+  gizmoGroup.visible = false;
+  renderer.render(scene, camera);
+  canvas.toBlob((blob) => {
+    gizmoGroup.visible = true;
+    if (blob) { downloadBlob(blob, 'studio3d_' + Date.now() + '.png'); showToast('تم حفظ صورة PNG'); }
+  }, 'image/png');
+}
+
+function toggleWebM() {
+  if (state.mediaRec && state.mediaRec.state === 'recording') {
+    state.mediaRec.stop();
+    $('btnExportWebM').textContent = 'فيديو WebM';
+    $('btnExportWebM').classList.remove('btn-danger');
+    return;
+  }
+  try {
+    const stream = canvas.captureStream(30);
+    const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+    const rec = new MediaRecorder(stream, { mimeType: mime });
+    state.mediaChunks = [];
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) state.mediaChunks.push(e.data); };
+    rec.onstop = () => {
+      downloadBlob(new Blob(state.mediaChunks, { type: 'video/webm' }), 'studio3d_' + Date.now() + '.webm');
+      showToast('تم تصدير فيديو WebM');
+    };
+    rec.start();
+    state.mediaRec = rec;
+    $('btnExportWebM').textContent = '■ إيقاف WebM';
+    $('btnExportWebM').classList.add('btn-danger');
+    showToast('بدأ تصوير WebM...');
+  } catch (err) {
+    showToast('المتصفح لا يدعم WebM captureStream');
+  }
+}
+
+function exportProjectJSON() {
+  const data = {
+    version: 1,
+    format: 'Studio3D_Project_GodotReady',
+    charName: state.charName,
+    rigKind: state.rigKind,
+    lensMM: state.lensMM,
+    walkStyle: state.walkStyle,
+    walkSpeed: state.walkSpeed,
+    manualPose: state.manualPose,
+    pathNodes: state.pathNodes.map(n => ({ pos: [n.pos.x, n.pos.y, n.pos.z], type: n.type })),
+    takes: state.takes
+  };
+  downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), (state.charName || 'studio') + '_project.json');
+  showToast('تم حفظ ملف المشروع JSON');
+}
+
+async function importProjectJSON(file) {
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (data.manualPose) state.manualPose = data.manualPose;
+    if (data.walkStyle) { state.walkStyle = data.walkStyle; $('selWalkStyle').value = data.walkStyle; }
+    if (data.walkSpeed) { state.walkSpeed = data.walkSpeed; $('slSpeed').value = data.walkSpeed; $('outSpeed').textContent = data.walkSpeed.toFixed(1) + 'm'; }
+    if (data.lensMM) setLensMM(data.lensMM);
+    if (Array.isArray(data.pathNodes)) {
+      state.pathNodes = data.pathNodes.map(n => ({ pos: new THREE.Vector3(n.pos[0], n.pos[1], n.pos[2]), type: n.type || 'walk' }));
+      rebuildPathVisuals();
+    }
+    if (Array.isArray(data.takes)) { state.takes = data.takes; state.activeTakeIdx = state.takes.length ? 0 : -1; renderTakesList(); }
+    showToast('تم استرجاع بيانات المشروع JSON بنجاح');
+  } catch (err) {
+    showToast('ملف JSON غير صالح: ' + err.message);
+  }
+}
+
+/* =========================================================================
+   14. POINTER INTERACTION (Path Draw, Waypoint Drag, Joint Editor Drag)
+   ========================================================================= */
+function setNDCFromEvent(e) {
+  const r = canvas.getBoundingClientRect();
+  _ndc0.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+  _ndc0.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  setRunningGlass(true);
+  setNDCFromEvent(e);
+  _ray0.setFromCamera(_ndc0, camera);
+
+  // Joint editor dragging
+  if (state.editingJoints && jointSphereMeshes.size) {
+    const hits = _ray0.intersectObjects(Array.from(jointSphereMeshes.values()), false);
+    if (hits.length) {
+      state.jointDragObj = hits[0].object;
+      controls.enabled = false;
+      _planeDrag.setFromNormalAndCoplanarPoint(camera.getWorldDirection(_v0).negate(), hits[0].point);
+      return;
+    }
+  }
+
+  // Draw freehand path
+  if (state.pathMode === 'draw') {
+    if (_ray0.ray.intersectPlane(_planeGround, _v0)) {
+      avoidObstaclePoint(_v0);
+      const spY = querySpatialCell(_v0.x, _v0.z).groundY;
+      state.pathNodes = [{ pos: new THREE.Vector3(_v0.x, spY, _v0.z), type: 'walk' }];
+      state.isDrawing = true;
+      rebuildPathVisuals();
+    }
+    return;
+  }
+
+  // Waypoint circle nodes mode
+  if (state.pathMode === 'nodes') {
+    const activeWps = waypointPool.filter(w => w.visible);
+    const hits = _ray0.intersectObjects(activeWps, false);
+    if (hits.length) {
+      const idx = hits[0].object.userData.wpIndex;
+      state.selectedNodeIdx = idx;
+      state.draggingNodeIdx = idx;
+      const nd = state.pathNodes[idx];
+      $('slNodeY').value = nd.pos.y.toFixed(2);
+      $('outNodeY').textContent = nd.pos.y.toFixed(2);
+      document.querySelectorAll('.node-type').forEach(b => b.classList.toggle('active', b.dataset.type === nd.type));
+      rebuildPathVisuals();
+    } else if (_ray0.ray.intersectPlane(_planeGround, _v0) && state.pathNodes.length < MAX_WAYPOINT_POOL) {
+      avoidObstaclePoint(_v0);
+      const spY = querySpatialCell(_v0.x, _v0.z).groundY;
+      state.pathNodes.push({ pos: new THREE.Vector3(_v0.x, spY, _v0.z), type: 'walk' });
+      state.selectedNodeIdx = state.pathNodes.length - 1;
+      rebuildPathVisuals();
+    }
+  }
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  if (!state.jointDragObj && !state.isDrawing && state.draggingNodeIdx < 0) return;
+  setNDCFromEvent(e);
+  _ray0.setFromCamera(_ndc0, camera);
+
+  if (state.jointDragObj && _ray0.ray.intersectPlane(_planeDrag, _v0)) {
+    const jName = state.jointDragObj.userData.jointName;
+    const localP = _v1.copy(_v0).sub(userRoot.position);
+    localP.y = clampVal(localP.y, 0.02, 1.85);
+    state.jointPosMap[jName].copy(localP);
+    state.jointDragObj.position.copy(localP).add(userRoot.position);
+    if (state.mirrorJoints) {
+      const opp = jName.startsWith('Left') ? jName.replace('Left', 'Right')
+        : (jName.startsWith('Right') ? jName.replace('Right', 'Left') : null);
+      if (opp && state.jointPosMap[opp]) {
+        state.jointPosMap[opp].set(-localP.x, localP.y, localP.z);
+        const osp = jointSphereMeshes.get(opp);
+        if (osp) osp.position.copy(state.jointPosMap[opp]).add(userRoot.position);
+      }
+    }
+    return;
+  }
+
+  if (state.isDrawing && _ray0.ray.intersectPlane(_planeGround, _v0)) {
+    const last = state.pathNodes[state.pathNodes.length - 1];
+    if (last && last.pos.distanceTo(_v0) > 0.35 && state.pathNodes.length < MAX_WAYPOINT_POOL) {
+      avoidObstaclePoint(_v0);
+      const spY = querySpatialCell(_v0.x, _v0.z).groundY;
+      state.pathNodes.push({ pos: new THREE.Vector3(_v0.x, spY, _v0.z), type: 'walk' });
+      rebuildPathVisuals();
+    }
+    return;
+  }
+
+  if (state.draggingNodeIdx >= 0 && _ray0.ray.intersectPlane(_planeGround, _v0)) {
+    avoidObstaclePoint(_v0);
+    const nd = state.pathNodes[state.draggingNodeIdx];
+    nd.pos.x = _v0.x; nd.pos.z = _v0.z;
+    if (state.spatial) nd.pos.y = querySpatialCell(_v0.x, _v0.z).groundY;
+    rebuildPathVisuals();
+  }
+});
+
+window.addEventListener('pointerup', () => {
+  state.jointDragObj = null;
+  state.isDrawing = false;
+  state.draggingNodeIdx = -1;
+  controls.enabled = state.pathMode === 'orbit' && !state.editingJoints;
+  setRunningGlass(state.pathPlaying || state.tlPlaying || state.recording);
+});
+
+/* =========================================================================
+   15. EVENT WIRING
+   ========================================================================= */
+document.querySelectorAll('.dock-tab').forEach(b => b.addEventListener('click', () => openTab(b.dataset.tab)));
+$('btnCloseSheet').onclick = () => { state.sheetOpen = false; $('sheet').classList.add('closed'); document.querySelectorAll('.dock-tab').forEach(b => b.classList.remove('active')); };
+
+$('inpCharWelcome').onchange = (e) => { handleImportCharacter(e.target.files[0]); e.target.value = ''; };
+$('inpEnvWelcome').onchange  = (e) => { handleImportEnv(e.target.files[0]); e.target.value = ''; };
+$('inpChar').onchange        = (e) => { handleImportCharacter(e.target.files[0]); e.target.value = ''; };
+$('inpEnv').onchange         = (e) => { handleImportEnv(e.target.files[0]); e.target.value = ''; };
+$('inpJSON').onchange        = (e) => { importProjectJSON(e.target.files[0]); e.target.value = ''; };
+
+$('btnUndo').onclick = doUndo;
+$('btnRedo').onclick = doRedo;
+$('btnResetRest').onclick = () => {
+  state.manualPose = {}; state.smoothPose = {}; state.pathPlaying = false; state.tlPlaying = false;
+  userRoot.position.set(0, querySpatialCell(0, 0).groundY, 0);
+  userRoot.rotation.set(0, 0, 0);
+  restoreImmutableRest();
+  if (state.selectedJointKey) selectJoint(state.selectedJointKey);
+  showToast('تمت استعادة وضعية الراحة الثابتة (صفر تراكم)');
+};
+$('btnFlipFront').onclick = () => {
+  if (!state.hasChar) return;
+  modelRoot.rotation.y += Math.PI;
+  state.frontFlipped = !state.frontFlipped;
+  showToast('تم عكس الاتجاه الأمامي 180°');
+};
+$('btnClearEnv').onclick = () => { clearGroupDeep(envRoot); bakeSpatialMap(); showToast('تم مسح البيئة'); };
+$('btnAutoRig17').onclick = () => buildAutoRig17();
+$('btnFlex5').onclick = () => buildFlex5();
+$('btnParts').onclick = () => buildPartsRig();
+$('btnEditJoints').onclick = toggleJointEditor;
+$('btnMirrorJoints').onclick = () => { state.mirrorJoints = !state.mirrorJoints; $('btnMirrorJoints').classList.toggle('active', state.mirrorJoints); };
+$('btnApplyJoints').onclick = () => { buildAutoRig17(state.jointPosMap); };
+
+$('btnBakeSpatial').onclick = bakeSpatialMap;
+$('btnAvoidObs').onclick = () => { state.avoidObstacles = !state.avoidObstacles; $('btnAvoidObs').classList.toggle('active', state.avoidObstacles); };
+$('btnShowGrid').onclick = () => { gridMain.visible = !gridMain.visible; $('btnShowGrid').classList.toggle('active', gridMain.visible); };
+
+$('btnModeOrbit').onclick = () => { state.pathMode = 'orbit'; updatePathModeBtns(); };
+$('btnModeDraw').onclick  = () => { state.pathMode = 'draw'; updatePathModeBtns(); showToast('ارسم خط المسار بإصبعك فوق الأرضية'); };
+$('btnModeNodes').onclick = () => { state.pathMode = 'nodes'; updatePathModeBtns(); showToast('انقر لإضافة دوائر مسار واسحبها'); };
+$('btnPlayPath').onclick  = () => {
+  if (!state.pathLUT) { showToast('ارسم مساراً أو أضف نقطتين أولاً.'); return; }
+  state.pathPlaying = !state.pathPlaying;
+  state.tlPlaying = false;
+  $('btnPlayPath').textContent = state.pathPlaying ? '⏸ إيقاف' : '▶ تشغيل';
+  setRunningGlass(state.pathPlaying);
+};
+$('btnLoopPath').onclick  = () => { state.pathLoop = !state.pathLoop; $('btnLoopPath').classList.toggle('active', state.pathLoop); };
+$('btnClearPath').onclick = () => { state.pathNodes = []; state.selectedNodeIdx = -1; state.pathPlaying = false; state.pathDist = 0; $('btnPlayPath').textContent = '▶ تشغيل'; rebuildPathVisuals(); };
+
+$('slSpeed').oninput = (e) => { state.walkSpeed = Number(e.target.value); $('outSpeed').textContent = state.walkSpeed.toFixed(1) + 'm'; };
+$('slWalkBlend').oninput = (e) => { state.walkBlend = Number(e.target.value); $('outWalkBlend').textContent = Math.round(state.walkBlend * 100) + '%'; };
+$('selWalkStyle').onchange = (e) => { state.walkStyle = e.target.value; };
+document.querySelectorAll('.node-type').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.node-type').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  if (state.selectedNodeIdx >= 0 && state.pathNodes[state.selectedNodeIdx]) {
+    state.pathNodes[state.selectedNodeIdx].type = b.dataset.type;
+    rebuildPathVisuals();
+  }
+});
+$('slNodeY').oninput = (e) => {
+  const y = Number(e.target.value);
+  $('outNodeY').textContent = y.toFixed(2);
+  if (state.selectedNodeIdx >= 0 && state.pathNodes[state.selectedNodeIdx]) {
+    state.pathNodes[state.selectedNodeIdx].pos.y = y;
+    rebuildPathVisuals();
+  }
+};
+
+function onManualRot(axis, val, outId) {
+  if (!state.selectedJointKey) return;
+  const clamped = clampJointAngles(state.selectedJointKey, axis, Number(val));
+  $(outId).textContent = Math.round(clamped) + '°';
+  if (!state.manualPose[state.selectedJointKey]) state.manualPose[state.selectedJointKey] = { x: 0, y: 0, z: 0 };
+  state.manualPose[state.selectedJointKey][axis] = clamped;
+  if (state.autoRecord && !state.recording) toggleRecording();
+}
+['X', 'Y', 'Z'].forEach(ax => {
+  const sl = $('slRot' + ax);
+  sl.addEventListener('pointerdown', pushUndo);
+  sl.addEventListener('input', () => onManualRot(ax.toLowerCase(), sl.value, 'outRot' + ax));
+});
+$('btnClampLimits').onclick = () => { state.clampLimits = !state.clampLimits; $('btnClampLimits').classList.toggle('active', state.clampLimits); };
+$('btnZeroBone').onclick = () => {
+  if (!state.selectedJointKey) return;
+  pushUndo();
+  state.manualPose[state.selectedJointKey] = { x: 0, y: 0, z: 0 };
+  selectJoint(state.selectedJointKey);
+};
+document.querySelectorAll('.hand-preset').forEach(b => b.onclick = () => applyHandPreset(b.dataset.hand));
+
+document.querySelectorAll('.lens-btn').forEach(b => b.onclick = () => setLensMM(Number(b.dataset.mm)));
+$('selCamMode').onchange = (e) => { state.camMode = e.target.value; };
+$('btnBestShot').onclick = applyBestShot;
+$('btnCamCollide').onclick = () => { state.camCollide = !state.camCollide; $('btnCamCollide').classList.toggle('active', state.camCollide); };
+
+$('btnRec').onclick = toggleRecording;
+$('btnRecTop').onclick = toggleRecording;
+$('btnAutoRec').onclick = () => { state.autoRecord = !state.autoRecord; $('btnAutoRec').classList.toggle('active', state.autoRecord); showToast(state.autoRecord ? 'التسجيل التلقائي مفعّل' : 'التسجيل التلقائي متوقف'); };
+$('btnSmoothTake').onclick = smoothActiveTake;
+$('btnPlayTL').onclick = () => {
+  if (!state.takes.length) return;
+  state.tlPlaying = !state.tlPlaying;
+  state.pathPlaying = false;
+  $('btnPlayTL').textContent = state.tlPlaying ? '⏸' : '▶';
+};
+$('tlTrack').addEventListener('pointerdown', (e) => {
+  const tk = state.takes[state.activeTakeIdx];
+  if (!tk) return;
+  const r = $('tlTrack').getBoundingClientRect();
+  const frac = clampVal((e.clientX - r.left) / r.width, 0, 1);
+  state.tlTime = frac * tk.duration;
+  applyTakeAtTime(tk, state.tlTime);
+  updateTimelineUI(frac, state.tlTime);
+});
+
+$('btnExportGLB').onclick  = exportGodotGLB;
+$('btnExportPNG').onclick  = exportPNG;
+$('btnExportWebM').onclick = toggleWebM;
+$('btnExportJSON').onclick = exportProjectJSON;
+
+/* =========================================================================
+   16. MAIN ZERO-GC RENDER LOOP & ADAPTIVE FPS MONITOR
+   ========================================================================= */
+let lastFrameT = performance.now();
+let fpsAccT = 0, fpsFrames = 0;
+
+function loop(now) {
+  if (contextLost) return;
+  rafId = requestAnimationFrame(loop);
+
+  const dt = clampVal((now - lastFrameT) * 0.001, 0.001, 0.05);
+  lastFrameT = now;
+
+  // Adaptive FPS monitor
+  fpsAccT += dt; fpsFrames++;
+  if (fpsAccT >= 1.1) {
+    state.fps = Math.round(fpsFrames / fpsAccT);
+    fpsAccT = 0; fpsFrames = 0;
+    const pill = $('fpsPill');
+    pill.textContent = state.fps + ' fps';
+    pill.classList.toggle('warn', state.fps < 42 && state.fps >= 26);
+    pill.classList.toggle('bad', state.fps < 26);
+    if (state.fps < 28 && !state.perfLow) {
+      state.perfLow = true;
+      document.body.classList.add('perf-low');
+      if (state.dprScale > 0.78) { state.dprScale -= 0.12; applySafeSize(); }
+    } else if (state.fps > 52 && state.perfLow) {
+      state.perfLow = false;
+      document.body.classList.remove('perf-low');
+    }
+  }
+
+  let activeMotion = 'idle';
+  // Path playback via Arc-Length Centripetal Catmull-Rom LUT
+  if (state.pathPlaying && state.pathLUT && state.pathLUT.total > 0.05) {
+    const uNormPrev = state.pathDist / state.pathLUT.total;
+    activeMotion = getCurrentNodeTypeAtNorm(uNormPrev);
+    const speedMul = activeMotion === 'run' ? 1.65 : (activeMotion === 'idle' ? 0.0 : 1.0);
+    state.pathDist += state.walkSpeed * speedMul * dt;
+    if (state.pathDist >= state.pathLUT.total) {
+      if (state.pathLoop) state.pathDist %= state.pathLUT.total;
+      else { state.pathDist = state.pathLUT.total; state.pathPlaying = false; $('btnPlayPath').textContent = '▶ تشغيل'; }
+    }
+    const uNorm = sampleArcLUT(state.pathLUT, state.pathDist, _v0, _v1);
+    userRoot.position.x = _v0.x;
+    userRoot.position.z = _v0.z;
+    const spG = querySpatialCell(_v0.x, _v0.z).groundY;
+    userRoot.position.y = Math.max(_v0.y, spG);
+    const tgtYaw = Math.atan2(_v1.x, _v1.z);
+    let diff = tgtYaw - userRoot.rotation.y;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    userRoot.rotation.y += diff * Math.min(1, dt * 8);
+    state.walkPhase += state.walkSpeed * speedMul * dt * 4.4;
+    if (state.autoRecord && !state.recording) toggleRecording();
+  }
+
+  if (state.tlPlaying && state.takes[state.activeTakeIdx]) {
+    const tk = state.takes[state.activeTakeIdx];
+    state.tlTime += dt;
+    if (state.tlTime > tk.duration) state.tlTime = 0;
+    applyTakeAtTime(tk, state.tlTime);
+    updateTimelineUI(tk.duration > 0 ? state.tlTime / tk.duration : 0, state.tlTime);
+  } else {
+    applyWalkAndPose(dt, activeMotion);
+  }
+
+  if (state.recording) recordTakeSample(dt);
+
+  // Selected joint indicator ring
+  const selObj = state.selectedJointKey && state.bones[state.selectedJointKey];
+  if (selObj && state.sheetOpen && state.activeTab === 'pose') {
+    boneSelRing.visible = true;
+    selObj.getWorldPosition(boneSelRing.position);
+    boneSelRing.quaternion.copy(camera.quaternion);
+  } else boneSelRing.visible = false;
+
+  updateCinematicCamera(dt);
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+window.__STUDIO_BOOT__.progress(92, 'تم تجهيز المشهد الفارغ وأدوات الربط...');
+setLensMM(35);
+updatePathModeBtns();
+$('btnLoopPath').classList.add('active');
+rafId = requestAnimationFrame(loop);
+window.__STUDIO_BOOT__.ready();
+</script>
+</body>
+</html>
